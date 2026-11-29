@@ -28,7 +28,9 @@ export type NotificationType =
   | "compliance_expired"
   | "emergency_ticket"
   | "hazard_overdue"
-  | "new_application";
+  | "new_application"
+  | "email_reply"
+  | "email_received";
 
 export interface NotificationInput {
   type: NotificationType;

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/admin/admin-page";
 import { JobAssigneeSelect, type StaffOption } from "@/components/admin/assignee-select";
 import { formatMoney, formatDay } from "@/lib/utils";
+import { jobEmailStatus } from "@/lib/maintenance/job-email-status";
 
 interface WorkOrderRow {
   workOrder: {
@@ -19,6 +20,7 @@ interface WorkOrderRow {
     costEstimate: string | null;
     finalCost: string | null;
     clientCharge: string | null;
+    meta?: unknown;
   };
   contractorName: string | null;
   invoice: {
@@ -102,6 +104,20 @@ export function WorkOrderPanel({
                     {workOrder.scheduledFor &&
                       ` · ${formatDay(workOrder.scheduledFor)}`}
                   </p>
+                  {jobEmailStatus(workOrder.meta as Record<string, unknown> | null).map((line) => (
+                    <p
+                      key={line.text}
+                      className={
+                        line.tone === "warn"
+                          ? "mt-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+                          : line.tone === "ok"
+                            ? "mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                            : "mt-1 text-xs text-muted-foreground"
+                      }
+                    >
+                      {line.text}
+                    </p>
+                  ))}
                   {invoice && (
                     <p className="mt-1 text-xs text-muted-foreground">
                       Invoice {formatMoney(Number(invoice.amount))} · {formatDay(invoice.dueDate)} ·{" "}

@@ -11,6 +11,8 @@ import { AdminEmptyState, AdminSection, AdminTable, StatusBadge } from "@/compon
 import { KeysRegister } from "@/components/admin/keys-register";
 import { BookViewingForm, ViewingsList } from "@/components/admin/viewings-panel";
 import { ActivityList } from "@/components/admin/activity-list";
+import { EmailHistory } from "@/components/admin/email-history";
+import { listEmailsForProperty } from "@/lib/db/queries/email";
 import { PropertyCompliancePanel } from "@/components/admin/property-compliance-panel";
 import { PropertyTabs, type PropertySummaryCard, type PropertyTab } from "@/components/admin/property-tabs";
 import { listBranchRequirements } from "@/lib/db/queries/compliance";
@@ -101,12 +103,13 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
   const { tab } = await searchParams;
   const property = await getPropertyById(id);
   if (!property) notFound();
-  const [keys, viewingRows, activity, requirementRows, overview] = await Promise.all([
+  const [keys, viewingRows, activity, requirementRows, overview, emails] = await Promise.all([
     listPropertyKeys(id),
     listViewingsForProperty(id),
     listActivity({ propertyId: id }, 30),
     listBranchRequirements(property.branch_id, { propertyIds: [id] }),
     getPropertyOverview(id),
+    listEmailsForProperty(id, 100).catch(() => []),
   ]);
   const complianceMeta = propertyComplianceMeta(requirementRows[0]?.property.metadata);
   const requirements = sortRequirements(requirementRows[0]?.requirements ?? []);
@@ -563,6 +566,19 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
       count: upcomingViewings.length + keysOverdue.length,
       countTone: keysOverdue.length ? "danger" : "neutral",
       content: keysTab,
+    },
+    {
+      id: "emails",
+      label: "Emails",
+      content: (
+        <AdminSection
+          title="Emails"
+          description="Emails about this property to and from tenants, landlords and contractors, newest first."
+          className="mt-4"
+        >
+          <EmailHistory emails={emails} empty="No emails yet. Repair emails and replies will show here." />
+        </AdminSection>
+      ),
     },
     {
       id: "activity",

@@ -346,6 +346,9 @@ export async function createWorkOrder(data: {
   if (row?.assigneeStaffId) {
     await notifyJobAssigned(row.id, row.assigneeStaffId, actorStaffId);
   }
+  if (row?.contractorId) {
+    await notifyContractorOfJob(row).catch((err) => console.error("[maintenance] contractor email failed", err));
+  }
   return row;
 }
 
@@ -358,7 +361,8 @@ export async function updateWorkOrder(
     costEstimate: number | null;
     finalCost: number | null;
     clientCharge: number | null;
-  }>
+  }>,
+  opts: { notifyContractor?: boolean } = {}
 ) {
   await ensureAgency();
   const [existing] = await db
@@ -401,7 +405,12 @@ export async function updateWorkOrder(
     nextStatus = "awaiting_approval";
   }
 
-  if (data.costEstimate != null && data.costEstimate > threshold && !nextStatus && !wasApproved) {
+  if (
+    data.costEstimate != null &&
+    data.costEstimate > threshold &&
+    (!nextStatus || nextStatus === "assigned") &&
+    !wasApproved
+  ) {
     nextStatus = "awaiting_approval";
   }
 
@@ -435,8 +444,19 @@ export async function updateWorkOrder(
 
   // Notify contractor on assign
   const contractorId = data.contractorId !== undefined ? data.contractorId : existing.contractorId;
-  if (contractorId && (data.contractorId || data.scheduledFor || data.status === "assigned")) {
-    await notifyContractorOfJob(updated!);
+  if (
+    opts.notifyContractor !== false &&
+    contractorId &&
+    (data.contractorId || data.scheduledFor || data.status === "assigned")
+  ) {
+    const kind = data.contractorId && data.contractorId !== existing.contractorId ? "new" : "updated";
+    await notifyContractorOfJob(updated!, kind).catch((err) =>
+      console.error("[maintenance] contractor email failed", err)
+    );
+  }
+
+  if (updated?.status === "awaiting_approval" && existing.status !== "awaiting_approval") {
+    await askLandlordToApprove(updated.id);
   }
 
   // Invoice and landlord charge only when the job is actually completed
@@ -447,32 +467,10 @@ export async function updateWorkOrder(
   return { workOrder: updated, blockedForApproval: nextStatus === "awaiting_approval" };
 }
 
-async function notifyContractorOfJob(wo: typeof workOrders.$inferSelect) {
+async function notifyContractorOfJob(wo: typeof workOrders.$inferSelect, kind: "new" | "updated" = "new") {
   if (!wo.contractorId) return { sent: false, reason: "no-contractor" as const };
-  const [contractor] = await db
-    .select()
-    .from(contractors)
-    .where(and(eq(contractors.id, wo.contractorId), agencyEq(contractors.agencyId)))
-    .limit(1);
-  if (!contractor?.email) {
-    console.log("[maintenance] contractor notify skipped — no email", wo.id);
-    return { sent: false, reason: "no-email" as const };
-  }
-
-  const ticket = await getTicketById(wo.ticketId);
-  const subject = `Job assigned: ${ticket?.ticket.summary ?? wo.ticketId}`;
-  const body = [
-    `Hello ${contractor.name},`,
-    ``,
-    `You have been assigned a maintenance job.`,
-    `Property: ${ticket?.propertyAddress ?? "—"}`,
-    `Summary: ${ticket?.ticket.summary ?? "—"}`,
-    `Scheduled: ${wo.scheduledFor ? wo.scheduledFor.toISOString() : "TBC"}`,
-    `Estimate: ${wo.costEstimate ?? "TBC"}`,
-  ].join("\n");
-
-  // Log notification; Resend outbound optional
-  console.log("[maintenance] contractor notify", { to: contractor.email, subject });
+  const { emailContractorJob } = await import("@/lib/maintenance/repair-emails");
+  const result = await emailContractorJob(wo.id, { kind });
   await db
     .update(workOrders)
     .set({
@@ -480,15 +478,23 @@ async function notifyContractorOfJob(wo: typeof workOrders.$inferSelect) {
         ...(typeof wo.meta === "object" && wo.meta ? wo.meta : {}),
         last_contractor_notify: {
           at: new Date().toISOString(),
-          email: contractor.email,
-          subject,
-          body,
+          sent: result.sent,
+          ...(result.sent ? {} : { reason: result.reason }),
         },
       },
     })
     .where(and(eq(workOrders.id, wo.id), agencyEq(workOrders.agencyId)));
+  return result;
+}
 
-  return { sent: true, email: contractor.email, subject, body };
+async function askLandlordToApprove(workOrderId: string) {
+  try {
+    const { emailLandlordApproval } = await import("@/lib/maintenance/repair-emails");
+    const result = await emailLandlordApproval(workOrderId);
+    if (!result.sent) console.log("[maintenance] landlord approval email not sent:", result.reason);
+  } catch (err) {
+    console.error("[maintenance] landlord approval email failed", err);
+  }
 }
 
 export async function approveWorkOrder(id: string) {

@@ -18,6 +18,15 @@ import { HazardClock } from "@/components/admin/hazard-clock";
 import { hazardForTicket, hazardSchedule, parseHazard } from "@/lib/tickets/hazard";
 import { formatDateTime, humanize } from "@/lib/utils";
 import { displayPersonName } from "@/lib/person-name";
+import { listEmailsForTicket } from "@/lib/db/queries/email";
+
+const SENDER_LABEL: Record<string, string> = {
+  renter: "From tenant",
+  tenant: "From tenant",
+  contractor: "From contractor",
+  landlord: "From landlord",
+  staff: "Staff",
+};
 
 export default async function AdminTicketDetailPage({
   params,
@@ -29,12 +38,13 @@ export default async function AdminTicketDetailPage({
   const ticketRow = await getTicketById(id);
   if (!ticketRow) notFound();
 
-  const [messages, workOrders, contractors, photos, staff] = await Promise.all([
+  const [messages, workOrders, contractors, photos, staff, emails] = await Promise.all([
     listTicketMessages(id),
     listWorkOrders({ ticketId: id }),
     branch ? listContractors(branch.id) : [],
     listDocumentsForEntity("ticket", id),
     listAssignableStaff(),
+    listEmailsForTicket(id, 30).catch(() => []),
   ]);
 
   const { ticket, propertyAddress, renterFirstName, renterLastName, renterPhone, renterEmail, renterId } = ticketRow;
@@ -44,6 +54,7 @@ export default async function AdminTicketDetailPage({
   const imageDocs = photos.filter(
     (d) => d.kind === "photo" || /\.(jpe?g|png|gif|webp)$/i.test(d.filename ?? d.url)
   );
+  const otherDocs = photos.filter((d) => !imageDocs.includes(d));
 
   return (
     <div>
@@ -144,9 +155,14 @@ export default async function AdminTicketDetailPage({
               <div key={m.id} className="rounded-xl border p-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span>
-                    {m.senderType === "renter" || m.senderType === "tenant" ? "From tenant" : humanize(m.senderType)} ·{" "}
-                    {formatDateTime(m.createdAt)}
+                    {SENDER_LABEL[m.senderType] ?? humanize(m.senderType)} · {formatDateTime(m.createdAt)}
                   </span>
+                  {m.channel === "email" && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">By email</span>
+                  )}
+                  {(m.senderType === "contractor" || m.senderType === "landlord") && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">By email · team only</span>
+                  )}
                   {m.senderType === "staff" &&
                     (m.channel === "internal" ? (
                       <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">Internal note</span>
@@ -184,6 +200,40 @@ export default async function AdminTicketDetailPage({
                 ))}
               </div>
             </div>
+          )}
+
+          {otherDocs.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-sm font-medium">Files</h3>
+              <ul className="mt-2 space-y-1 text-sm">
+                {otherDocs.map((doc) => (
+                  <li key={doc.id}>
+                    <a href={doc.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      {doc.filename ?? "File"}
+                    </a>
+                    <span className="text-muted-foreground"> · {humanize(doc.kind)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {emails.length > 0 && (
+            <details className="mt-4 rounded-xl border p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Emails about this repair ({emails.length})</summary>
+              <ul className="mt-2 divide-y">
+                {emails.map((e) => (
+                  <li key={e.id} className="py-2">
+                    <p className="text-xs text-muted-foreground">
+                      {e.direction === "out" ? `To ${e.toEmail}` : `From ${e.fromEmail ?? "unknown"}`} ·{" "}
+                      {formatDateTime(e.createdAt)}
+                      {e.status === "failed" && <span className="ml-1 font-medium text-destructive">Not sent</span>}
+                    </p>
+                    <p className="mt-0.5">{e.subject}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
 
           <div className="mt-4">

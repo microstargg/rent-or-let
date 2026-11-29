@@ -7,7 +7,7 @@ export function isOutboundEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
-type SendResult = { ok: true } | { ok: false; error: string };
+type SendResult = { ok: true; id?: string } | { ok: false; error: string };
 
 export async function sendEmail(opts: {
   to: string;
@@ -27,7 +27,7 @@ export async function sendEmail(opts: {
     `${getTenant().name} <${getTenant().site.contact.email}>`;
 
   const resend = new Resend(apiKey);
-  const { error } = await resend.emails.send({
+  const { data, error } = await resend.emails.send({
     from,
     to: opts.to,
     subject: opts.subject,
@@ -40,7 +40,7 @@ export async function sendEmail(opts: {
       : {}),
   });
   if (error) return { ok: false, error: error.message };
-  return { ok: true };
+  return { ok: true, id: data?.id };
 }
 
 export async function sendPlainEmail(opts: {

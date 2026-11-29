@@ -133,7 +133,14 @@ export async function PATCH(
       // Internal notes stay off the tenant portal.
       channel: body.internal === true ? "internal" : "portal",
     });
-    return NextResponse.json({ success: true });
+    if (body.internal === true) return NextResponse.json({ success: true });
+    // Tenants rarely open the portal, so updates also go by email. Replies come back onto the repair.
+    const { emailTenantUpdate } = await import("@/lib/maintenance/repair-emails");
+    const emailed = await emailTenantUpdate(id, body.message.trim()).catch((err) => {
+      console.error("[tickets] tenant update email failed", err);
+      return { sent: false as const, reason: "error" };
+    });
+    return NextResponse.json({ success: true, emailed: emailed.sent });
   }
 
   if (body.work_order) {

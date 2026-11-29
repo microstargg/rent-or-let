@@ -20,6 +20,8 @@ import {
 import { displayPersonName } from "@/lib/person-name";
 import { statementAdminPath } from "@/lib/finance/statement-format";
 import { formatDay, formatDayRange, formatMoney, humanize } from "@/lib/utils";
+import { EmailHistory } from "@/components/admin/email-history";
+import { listEmailsForParty } from "@/lib/db/queries/email";
 
 const PORTAL_TEXT: Record<PortalStatus, string> = {
   active: "Using the portal",
@@ -37,9 +39,10 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const landlord = await getLandlordById(id);
   if (!landlord) notFound();
-  const [overview, activity] = await Promise.all([
+  const [overview, activity, emails] = await Promise.all([
     getLandlordOverview(id),
     listActivity({ entityId: id }, 20),
+    listEmailsForParty("landlord", id, 50).catch(() => []),
   ]);
   const name = displayPersonName(landlord.firstName, landlord.lastName);
   const letCount = overview.properties.filter((p) => p.tenancyId).length;
@@ -169,6 +172,10 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
             ) : (
               <AdminEmptyState title="Nothing on the account yet" />
             )}
+          </AdminSection>
+
+          <AdminSection title="Emails" description="Emails to and from this landlord, newest first.">
+            <EmailHistory emails={emails} />
           </AdminSection>
 
           <AdminSection title="Statements">
