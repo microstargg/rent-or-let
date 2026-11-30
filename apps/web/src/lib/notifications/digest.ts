@@ -2,7 +2,8 @@ import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import { getTenant } from "@repo/config/server";
 import { db } from "@/lib/db";
 import { agencyEq, ensureAgency } from "@/lib/db/agency-scope";
-import { complianceItems, properties, tickets, workOrders } from "@/lib/db/schema";
+import { complianceItems, contractors, properties, tickets, workOrders } from "@/lib/db/schema";
+import { contractorsNeedingAttention } from "@/lib/maintenance/contractor-checks";
 import {
   listBoardTasks,
   listStaffRecipients,
@@ -86,6 +87,11 @@ export async function loadDigestContext(branchId: string) {
     getBranchWithSettings(branchId),
     listOpenHazardTickets(branchId),
   ]);
+  const contractorRows = await db
+    .select({ id: contractors.id, name: contractors.name, trade: contractors.trade, accreditations: contractors.accreditations })
+    .from(contractors)
+    .where(and(agencyEq(contractors.agencyId), eq(contractors.branchId, branchId)));
+  const contractorChecks = contractorsNeedingAttention(contractorRows);
   const now = new Date();
   const hazards = hazardRows
     .map(({ ticket, propertyAddress }) => {
@@ -107,6 +113,7 @@ export async function loadDigestContext(branchId: string) {
     overdueInspections,
     overduePets,
     hazards,
+    contractorChecks,
     audience,
     alertEmail: branch?.settings.alert_email ?? null,
   };
@@ -248,6 +255,18 @@ export function buildDigest(ctx: DigestContext, person: StaffRecipient | null, n
           : {}),
       });
       counts.push(`${ctx.overdueInspections.length} overdue inspection${ctx.overdueInspections.length === 1 ? "" : "s"}`);
+    }
+
+    if (ctx.contractorChecks.length) {
+      sections.push({
+        title: "Contractor insurance and registrations",
+        items: ctx.contractorChecks.slice(0, MAX_OTHER).map(({ contractor, line }) => ({
+          label: `${contractor.name}: ${line.label}`,
+          detail: line.state === "expired" ? `Expired ${shortDate(line.expiresAt!)}` : `Expires ${shortDate(line.expiresAt!)}`,
+          href: `${appUrl}/contractors`,
+        })),
+      });
+      counts.push(`${ctx.contractorChecks.length} contractor check${ctx.contractorChecks.length === 1 ? "" : "s"}`);
     }
 
     if (ctx.overduePets.length) {

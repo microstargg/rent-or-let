@@ -39,7 +39,7 @@ export function WorkOrderPanel({
 }: {
   ticketId: string;
   workOrders: WorkOrderRow[];
-  contractors: { id: string; name: string }[];
+  contractors: { id: string; name: string; warning?: string | null }[];
   staff?: StaffOption[];
 }) {
   const router = useRouter();
@@ -232,10 +232,15 @@ export function WorkOrderPanel({
                 <option value="">Unassigned</option>
                 {contractors.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.warning ? `${c.name} (check paperwork)` : c.name}
                   </option>
                 ))}
               </select>
+              {contractors.find((c) => c.id === contractorId)?.warning && (
+                <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                  {contractors.find((c) => c.id === contractorId)?.warning} You can still send the job, but check their paperwork first.
+                </p>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
                 Missing someone?{" "}
                 <Link href="/contractors" className="underline">

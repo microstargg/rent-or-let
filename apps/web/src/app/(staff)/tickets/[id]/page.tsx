@@ -11,6 +11,7 @@ import {
 import { TicketStatusSelect } from "@/components/admin/ticket-status-select";
 import { TicketMessageForm } from "@/components/admin/ticket-message-form";
 import { WorkOrderPanel } from "@/components/admin/work-order-panel";
+import { assignmentWarning } from "@/lib/maintenance/contractor-checks";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
 import { StatusBadge } from "@/components/admin/admin-page";
 import { Button } from "@/components/ui/button";
@@ -144,7 +145,7 @@ export default async function AdminTicketDetailPage({
         <WorkOrderPanel
           ticketId={ticket.id}
           workOrders={workOrders}
-          contractors={contractors.map((c) => ({ id: c.id, name: c.name }))}
+          contractors={contractors.map((c) => ({ id: c.id, name: c.name, warning: assignmentWarning(c, ticket) }))}
           staff={staff}
         />
 
