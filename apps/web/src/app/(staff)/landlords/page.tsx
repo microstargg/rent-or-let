@@ -75,6 +75,7 @@ export default async function AdminLandlordsPage({
               audiences={["landlords_all"]}
               templates={settings?.settings.message_templates ?? []}
               smsAvailable={isSmsConfigured()}
+              label="Message landlords"
             />
             <AdminEntityDialog
               triggerLabel="Add landlord"

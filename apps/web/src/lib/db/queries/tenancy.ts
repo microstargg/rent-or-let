@@ -519,6 +519,15 @@ export async function setTenancyJson(
   return row ?? null;
 }
 
+/** Move-out date recorded from the Move in & out tab (the tenancy is ended separately). */
+export async function setTenancyEndDate(tenancyId: string, endDate: string) {
+  await ensureAgency();
+  await db
+    .update(tenancies)
+    .set({ endDate })
+    .where(and(eq(tenancies.id, tenancyId), agencyEq(tenancies.agencyId)));
+}
+
 /** Meter readings from the tenancy's latest check-in or check-out (completed ones first). */
 export async function getInspectionMeters(tenancyId: string, type: "move_in" | "move_out") {
   await ensureAgency();
