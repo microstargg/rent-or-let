@@ -560,6 +560,7 @@ export async function createContractor(data: {
   phone?: string | null;
   trade?: string | null;
   notes?: string | null;
+  accreditations?: Record<string, unknown>;
 }) {
   await ensureAgency();
   const [row] = await db
@@ -580,6 +581,7 @@ export async function updateContractor(
     phone: string | null;
     trade: string | null;
     notes: string | null;
+    accreditations: Record<string, unknown>;
   }>
 ) {
   await ensureAgency();

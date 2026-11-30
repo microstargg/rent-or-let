@@ -3,6 +3,7 @@ import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { publicCorsPreflight, withPublicCors } from "@/lib/public-cors";
 import { insertEnquiry } from "@/lib/db/queries";
+import { criteriaForEnquiry } from "@/lib/lettings/applicant-matching";
 
 const enquirySchema = z.object({
   property_id: z.string().optional(),
@@ -10,6 +11,8 @@ const enquirySchema = z.object({
   email: z.string().email(),
   phone: z.string().max(30).optional(),
   message: z.string().min(1).max(5000),
+  /** "Email me when similar homes come up" (applicant register). */
+  alerts: z.boolean().optional(),
 });
 
 export async function OPTIONS(request: Request) {
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
         phone: data.phone ?? null,
         message: data.message,
         source: "website",
+        criteria: await criteriaForEnquiry(isUuid ? data.property_id! : null, Boolean(data.alerts)).catch(() => null),
       });
     }
 

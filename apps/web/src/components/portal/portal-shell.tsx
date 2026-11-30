@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTenant } from "@repo/config";
 import { AdminSignOut } from "@/components/admin/admin-sign-out";
+import { InstallAppButton } from "@/components/layout/install-app-button";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { SidebarNav, type SidebarNavSection } from "@/components/layout/sidebar-nav";
 
@@ -70,6 +71,7 @@ export function PortalShell({
           <p className="truncate text-sm font-medium">{userName}</p>
           {email && <p className="truncate text-xs text-muted-foreground">{email}</p>}
           <AdminSignOut />
+          <InstallAppButton />
         </>
       }
       renderNav={(onNavigate) => <SidebarNav sections={config.sections} onNavigate={onNavigate} />}

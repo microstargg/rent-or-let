@@ -6,6 +6,9 @@ import { sendArrearsReminders } from "@/lib/finance/arrears-reminders";
 import { applyDueCreditsForBranch } from "@/lib/db/queries/tenant-credit";
 import { sendViewingReminders } from "@/lib/lettings/viewing-messages";
 import { sendLandlordComplianceReminders } from "@/lib/compliance/landlord-reminders";
+import { runDueSchedules } from "@/lib/maintenance/schedules";
+import { sendReviewRequests } from "@/lib/marketing/review-requests";
+import { sendNewHomeAlerts } from "@/lib/lettings/applicant-matching";
 import {
   getAgencyBySlug,
   listAgencySlugs,
@@ -18,7 +21,8 @@ import {
  * and each staff member's morning email (see lib/notifications/digest.ts), then
  * tenant arrears reminders when the agency has them switched on, then
  * day-before reminders for viewings, then landlord compliance emails when the
- * agency has them switched on.
+ * agency has them switched on. Planned maintenance (lib/maintenance/schedules.ts)
+ * runs before the morning email so new jobs are in it; review requests run last.
  */
 export async function GET(request: Request) {
   if (!verifyCronAuth(request)) {
@@ -41,6 +45,13 @@ export async function GET(request: Request) {
           creditApplied = { error: err instanceof Error ? err.message : String(err) };
         }
         const refreshed = await refreshComplianceStatuses(branch.id);
+        let plannedWork: unknown = null;
+        try {
+          plannedWork = await runDueSchedules(branch.id);
+        } catch (err) {
+          console.error(`[cron/compliance] ${slug} planned maintenance failed`, err);
+          plannedWork = { error: err instanceof Error ? err.message : String(err) };
+        }
         const notifications = await runDailyNotifications(branch.id, refreshed.changed);
         let arrearsReminders: unknown = null;
         try {
@@ -63,8 +74,25 @@ export async function GET(request: Request) {
           console.error(`[cron/compliance] ${slug} landlord compliance reminders failed`, err);
           landlordReminders = { error: err instanceof Error ? err.message : String(err) };
         }
+        let reviewRequests: unknown = null;
+        try {
+          reviewRequests = await sendReviewRequests(branch.id);
+        } catch (err) {
+          console.error(`[cron/compliance] ${slug} review requests failed`, err);
+          reviewRequests = { error: err instanceof Error ? err.message : String(err) };
+        }
+        let homeAlerts: unknown = null;
+        try {
+          homeAlerts = await sendNewHomeAlerts(branch.id);
+        } catch (err) {
+          console.error(`[cron/compliance] ${slug} new-home alerts failed`, err);
+          homeAlerts = { error: err instanceof Error ? err.message : String(err) };
+        }
         return {
           creditApplied,
+          plannedWork,
+          reviewRequests,
+          homeAlerts,
           arrearsReminders,
           landlordReminders,
           viewingReminders,

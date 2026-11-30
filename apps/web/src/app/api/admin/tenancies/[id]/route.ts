@@ -21,7 +21,7 @@ import { sendEmail } from "@/lib/email/send";
 import { actorOf, logActivity } from "@/lib/db/queries/activity";
 import { logAgreementEvent } from "@/lib/db/queries/agreement-events";
 import { getDefaultBranch, getTenancyById, updateBranchSettings } from "@/lib/db/queries";
-import { listTenancyContacts } from "@/lib/db/queries/tenancy";
+import { listTenancyContacts, setMoveOutStep, setTenancyEndDate } from "@/lib/db/queries/tenancy";
 import { parseUtilityNotices, utilityNotice } from "@/lib/tenancy/utility-notices";
 import { formatCurrency } from "@/lib/utils";
 import { RENT_FREQUENCIES, londonToday, rentPeriodLabel } from "@/lib/finance/rent-schedule";
@@ -86,8 +86,8 @@ const actionSchema = z.discriminatedUnion("action", [
     date: isoDate,
     recipients: z
       .array(z.object({ name: z.string().max(80), email: z.string().email() }))
-      .min(1)
-      .max(8),
+      .max(8)
+      .default([]),
     meters: z
       .array(z.object({ type: z.string().max(30), reading: z.string().max(40) }))
       .max(6)
@@ -119,6 +119,18 @@ const actionSchema = z.discriminatedUnion("action", [
     note: z.string().trim().max(500).optional().nullable(),
   }),
   z.object({
+    action: z.literal("move_out_step"),
+    step: z.enum([
+      "start",
+      "meters",
+      "utilities",
+      "forwarding_address",
+      "keys",
+      "relist",
+    ]),
+    done: z.boolean(),
+  }),
+  z.object({
     action: z.literal("send_agreement"),
     additional_terms: z.string().max(8000).optional().nullable(),
     email_links: z.boolean().optional(),
@@ -145,6 +157,14 @@ export async function PATCH(
   };
 
   switch (body.action) {
+    case "move_out_step": {
+      const result = await setMoveOutStep(id, body.step, body.done, actor?.name ?? null);
+      if (!result) return NextResponse.json({ error: "Tenancy not found" }, { status: 404 });
+      if (body.step === "start") await log("move_out_started", "Move-out checklist started");
+      else await log("move_out_step", `Move-out: ${body.step.replaceAll("_", " ")} ${body.done ? "ticked" : "unticked"}`);
+      return NextResponse.json(result);
+    }
+
     case "end": {
       const ended = await endTenancy(id);
       await log("tenancy_ended", "Tenancy ended");
@@ -385,24 +405,39 @@ export async function PATCH(
         if (result.ok) sent.push(r.email);
         else failed.push(`${r.email}: ${result.error}`);
       }
-      if (body.save_contacts) {
+      if (body.save_contacts && body.recipients.length) {
         const branch = await getDefaultBranch();
         if (branch) await updateBranchSettings(branch.id, { utility_contacts: body.recipients });
       }
-      if (!sent.length) {
+      // Emailing is optional: with nobody to email, the date and readings are still saved.
+      if (body.recipients.length && !sent.length) {
         return NextResponse.json({ error: failed[0] ?? "Nothing sent", failed }, { status: 400 });
       }
+      const meters = (body.meters ?? []).filter((m) => m.reading.trim());
+      const forwarding = body.forwarding_address?.trim() || null;
       const notices = parseUtilityNotices(tenancy.tenancy.utilityNotices);
       await setTenancyJson(id, "utilityNotices", {
         ...notices,
-        [body.kind]: { sentAt: new Date().toISOString(), date: body.date, to: sent },
+        [body.kind]: { sentAt: new Date().toISOString(), date: body.date, to: sent, meters, forwardingAddress: forwarding },
       });
+      if (body.kind === "move_out") {
+        if (tenancy.tenancy.status !== "ended" && tenancy.tenancy.endDate !== body.date) {
+          await setTenancyEndDate(id, body.date);
+        }
+        const by = actor?.name ?? null;
+        await setMoveOutStep(id, "start", true, by);
+        if (meters.length) await setMoveOutStep(id, "meters", true, by);
+        if (forwarding) await setMoveOutStep(id, "forwarding_address", true, by);
+      }
+      const label = body.kind === "move_in" ? "Move-in" : "Move-out";
       await log(
         "utility_notice",
-        `${body.kind === "move_in" ? "Move-in" : "Move-out"} notice sent to ${body.recipients
-          .filter((r) => sent.includes(r.email))
-          .map((r) => r.name || r.email)
-          .join(", ")}`
+        sent.length
+          ? `${label} notice sent to ${body.recipients
+              .filter((r) => sent.includes(r.email))
+              .map((r) => r.name || r.email)
+              .join(", ")}`
+          : `${label} details saved (date ${body.date}${meters.length ? `, ${meters.length} meter reading${meters.length === 1 ? "" : "s"}` : ""}), not emailed`
       );
       return NextResponse.json({ sent, failed });
     }

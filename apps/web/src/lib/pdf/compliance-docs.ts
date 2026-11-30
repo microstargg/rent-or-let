@@ -1,6 +1,7 @@
 import { buildStyledPdf, paragraphBlocks, type PdfBlock, type PdfImage } from "./simple-pdf";
 import { getTenant } from "@repo/config/server";
 import { parseInspectionReport } from "@/lib/inspections/report";
+import { compareReports } from "@/lib/inspections/compare";
 import { contentDispositionAttachment } from "./landlord-statement";
 
 export { contentDispositionAttachment };
@@ -50,6 +51,28 @@ export function renderInspectionPdf(input: {
   }
   if (input.notes) {
     blocks.push({ kind: "text", text: `Notes: ${input.notes}` });
+  }
+
+  if (input.compare) {
+    const diff = compareReports(input.compare.meta, input.meta);
+    blocks.push({ kind: "heading", text: `Changes since ${typeLabel(input.compare.type)}` });
+    if (!diff.worse.length && !diff.added.length && !diff.better.length) {
+      blocks.push({ kind: "text", text: `No changes in condition across ${diff.unchanged} item(s).` });
+    }
+    for (const c of diff.worse) {
+      blocks.push({
+        kind: "row",
+        label: `${c.room}: ${c.element}${c.afterNotes ? ` — ${c.afterNotes}` : ""}`,
+        value: `${c.after} (was ${c.before ?? "—"})`,
+      });
+    }
+    for (const c of diff.added) {
+      blocks.push({ kind: "row", label: `${c.room}: ${c.element} (new)${c.afterNotes ? ` — ${c.afterNotes}` : ""}`, value: c.after });
+    }
+    if (diff.better.length) {
+      blocks.push({ kind: "text", text: `${diff.better.length} item(s) in better condition than at check-in.` });
+    }
+    blocks.push({ kind: "rule" });
   }
 
   blocks.push({ kind: "heading", text: "Meters" });

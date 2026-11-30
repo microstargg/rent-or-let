@@ -30,7 +30,9 @@ export type NotificationType =
   | "hazard_overdue"
   | "new_application"
   | "email_reply"
-  | "email_received";
+  | "email_received"
+  | "landlord_decision"
+  | "viewing_booked";
 
 export interface NotificationInput {
   type: NotificationType;

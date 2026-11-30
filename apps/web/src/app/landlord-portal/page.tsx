@@ -11,17 +11,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { complianceLabel, formatMoney } from "@/lib/portal-format";
+import { listQuotesAwaitingLandlord } from "@/lib/maintenance/landlord-decision";
+import { QuoteDecision } from "@/components/portal/quote-decision";
 
 export default async function LandlordPortalHome() {
   const ctx = await requireLandlordSession();
   if (!ctx) return null;
 
   const { landlordId, branchId } = ctx.profile.profile;
-  const [props, balance, tickets, compliance] = await Promise.all([
+  const [props, balance, tickets, compliance, quotes] = await Promise.all([
     listPropertiesForLandlord(landlordId),
     getLandlordBalance(landlordId),
     listTicketsForLandlord(landlordId),
     getLandlordCompliance(landlordId, branchId),
+    listQuotesAwaitingLandlord(landlordId),
   ]);
 
   const propIds = new Set(props.map((p) => p.id));
@@ -46,8 +49,8 @@ export default async function LandlordPortalHome() {
       link: "See below",
     },
     {
-      label: "Open maintenance",
-      value: openTickets.length,
+      label: quotes.length ? "Repairs to approve" : "Open maintenance",
+      value: quotes.length || openTickets.length,
       href: "#maintenance",
       link: "See below",
     },
@@ -81,6 +84,60 @@ export default async function LandlordPortalHome() {
           </Card>
         ))}
       </div>
+
+      {quotes.length > 0 && (
+        <AdminSection
+          title="Waiting for your approval"
+          description="These repairs cost more than your approval limit. Approve them here or reply to our email."
+        >
+          <ul className="space-y-3">
+            {quotes.map((q) => (
+              <li key={q.workOrderId} className="rounded-xl border border-amber-300 bg-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{q.summary}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {q.propertyAddress} · reported {formatDate(q.reportedAt)}
+                    </p>
+                  </div>
+                  {q.estimate != null && (
+                    <p className="text-lg font-semibold tabular-nums">{formatMoney(q.estimate)}</p>
+                  )}
+                </div>
+                {q.description && <p className="mt-2 text-sm">{q.description}</p>}
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {q.contractorName ? `Quote from ${q.contractorName}` : "Quote from our contractor"}
+                  {q.scheduledFor ? ` · could start ${formatDate(q.scheduledFor)}` : ""}
+                </p>
+                {q.photos.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {q.photos.slice(0, 6).map((url) => (
+                      <a key={url} href={url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="Repair photo" className="h-20 w-20 rounded-md border object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {q.files.length > 0 && (
+                  <ul className="mt-2 text-sm">
+                    {q.files.map((f) => (
+                      <li key={f.url}>
+                        <a href={f.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                          {f.filename ?? (f.kind === "invoice" ? "Quote or invoice" : "Document")}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3">
+                  <QuoteDecision workOrderId={q.workOrderId} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </AdminSection>
+      )}
 
       {complianceAlerts.length > 0 && (
         <AdminSection

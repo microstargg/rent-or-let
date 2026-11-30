@@ -17,6 +17,8 @@ import { listAssignableStaff, listBoardTasks } from "@/lib/db/queries/notificati
 import { requireStaffSession } from "@/lib/auth/server";
 import { londonDateKey } from "@/lib/notifications/preferences";
 import { formatDate, formatMoney, formatDay, humanize } from "@/lib/utils";
+import { listUpcomingSchedules } from "@/lib/maintenance/schedules";
+import { RoutineInspectionsButton } from "@/components/admin/routine-inspections-button";
 
 function initials(name: string): string {
   return name
@@ -55,11 +57,12 @@ export default async function JobsBoardPage({
   const params = await searchParams;
   const [branch, session] = await Promise.all([getDefaultBranch(), requireStaffSession()]);
   const me = session?.user.id ?? null;
-  const [jobs, contractors, staff, tasks] = await Promise.all([
+  const [jobs, contractors, staff, tasks, planned] = await Promise.all([
     listWorkOrders({ branchId: branch?.id }),
     branch ? listContractors(branch.id) : Promise.resolve([]),
     listAssignableStaff(),
     branch ? listBoardTasks(branch.id) : Promise.resolve([]),
+    branch && params.view === "planned" ? listUpcomingSchedules(branch.id, 60).catch(() => []) : Promise.resolve([]),
   ]);
   const trades = [...new Set(contractors.map((c) => c.trade).filter(Boolean))] as string[];
   const staffName = (id: string | null) => (id ? staff.find((s) => s.id === id)?.name ?? "Former staff" : null);
@@ -169,6 +172,7 @@ export default async function JobsBoardPage({
         <FilterChip href={viewHref("unassigned")} active={view === "unassigned"} label="Unassigned" />
         <FilterChip href={viewHref("awaiting")} active={view === "awaiting"} label="Awaiting approval" />
         <FilterChip href={viewHref("tasks")} active={view === "tasks"} label="Tasks" />
+        <FilterChip href={viewHref("planned")} active={view === "planned"} label="Planned" />
         <details className="relative">
           <summary
             className={`flex h-8 cursor-pointer list-none items-center gap-1 rounded-full border px-3 text-sm ${
@@ -240,7 +244,43 @@ export default async function JobsBoardPage({
         </details>
       </div>
 
-      {view !== "tasks" && (
+      {view === "planned" && (
+        <AdminSection
+          title="Planned maintenance"
+          description="Repeating jobs and inspections due in the next 60 days. Each is created on this board automatically. Set them up on a property's Repairs tab."
+          actions={<RoutineInspectionsButton staff={staff} />}
+        >
+          {planned.length ? (
+            <ul className="divide-y rounded-xl border bg-card">
+              {planned.map((p) => (
+                <li key={p.schedule.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{p.schedule.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      <Link href={`/properties/${p.schedule.propertyId}?tab=repairs`} className="hover:underline">
+                        {p.propertyAddress}
+                      </Link>
+                      {p.contractorName ? ` · ${p.contractorName}` : ""}
+                      {p.schedule.assigneeStaffId ? ` · ${staffName(p.schedule.assigneeStaffId)}` : ""}
+                    </p>
+                  </div>
+                  <div className="text-right text-sm">
+                    <p className="font-medium">Due {formatDay(p.due)}</p>
+                    <p className="text-muted-foreground">{p.booked ? "Created" : p.schedule.kind === "inspection" ? "Inspection" : "Job"}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <AdminEmptyState
+              title="Nothing planned in the next 60 days"
+              description="Open a property's Repairs tab to add a boiler service, gas safety check or routine inspection."
+            />
+          )}
+        </AdminSection>
+      )}
+
+      {view !== "tasks" && view !== "planned" && (
       <AdminSection title="Contractor jobs" description={`${filtered.length} showing`}>
         {filtered.length ? (
           <div className="space-y-3">
@@ -319,7 +359,7 @@ export default async function JobsBoardPage({
       </AdminSection>
       )}
 
-      {!jobFiltersOnly && (
+      {!jobFiltersOnly && view !== "planned" && (
         <AdminSection
           title="Tasks"
           description="Office jobs, including certificate renewals the system adds automatically."

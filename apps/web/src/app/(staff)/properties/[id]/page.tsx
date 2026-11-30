@@ -10,6 +10,9 @@ import { PropertyEditClient, PropertyHeaderActions } from "@/components/admin/pr
 import { AdminEmptyState, AdminSection, AdminTable, StatusBadge } from "@/components/admin/admin-page";
 import { KeysRegister } from "@/components/admin/keys-register";
 import { BookViewingForm, ViewingsList } from "@/components/admin/viewings-panel";
+import { MatchingApplicantsPanel, ViewingSlotsPanel } from "@/components/admin/online-viewings-panel";
+import { listSlotsForProperty } from "@/lib/lettings/viewing-slots";
+import { applicantsForProperty } from "@/lib/lettings/applicant-matching";
 import { ActivityList } from "@/components/admin/activity-list";
 import { EmailHistory } from "@/components/admin/email-history";
 import { listEmailsForProperty } from "@/lib/db/queries/email";
@@ -20,6 +23,10 @@ import { propertyComplianceMeta, scoreRequirements, sortRequirements } from "@/l
 import { complianceLabel } from "@/lib/portal-format";
 import { REGISTER_WINDOWS } from "@/lib/compliance/register";
 import { cn, formatCurrency } from "@/lib/utils";
+import { listSchedulesForProperty, SCHEDULE_PRESETS } from "@/lib/maintenance/schedules";
+import { listContractors } from "@/lib/db/queries";
+import { listAssignableStaff } from "@/lib/db/queries/notifications";
+import { PlannedMaintenancePanel } from "@/components/admin/planned-maintenance-panel";
 
 interface EditPropertyPageProps {
   params: Promise<{ id: string }>;
@@ -103,14 +110,27 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
   const { tab } = await searchParams;
   const property = await getPropertyById(id);
   if (!property) notFound();
-  const [keys, viewingRows, activity, requirementRows, overview, emails] = await Promise.all([
+  const [keys, viewingRows, activity, requirementRows, overview, emails, schedules, contractorRows, staffRows, slots, applicants] = await Promise.all([
     listPropertyKeys(id),
     listViewingsForProperty(id),
     listActivity({ propertyId: id }, 30),
     listBranchRequirements(property.branch_id, { propertyIds: [id] }),
     getPropertyOverview(id),
     listEmailsForProperty(id, 100).catch(() => []),
+    listSchedulesForProperty(id).catch(() => []),
+    listContractors(property.branch_id),
+    listAssignableStaff(),
+    listSlotsForProperty(id).catch(() => []),
+    applicantsForProperty({
+      id,
+      bedrooms: property.bedrooms,
+      pricePcm: property.price_pcm,
+      postcode: property.postcode,
+      town: property.town,
+      street: property.street,
+    }).catch(() => []),
   ]);
+  const isAvailable = property.status === "available";
   const complianceMeta = propertyComplianceMeta(requirementRows[0]?.property.metadata);
   const requirements = sortRequirements(requirementRows[0]?.requirements ?? []);
   const score = scoreRequirements(requirements);
@@ -490,6 +510,37 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
           <AdminEmptyState title="No open repairs" />
         )}
       </AdminSection>
+      <AdminSection
+        title="Planned maintenance"
+        description="Repeating jobs and routine inspections. Each one is created on the jobs board when it's due."
+      >
+        <PlannedMaintenancePanel
+          propertyId={id}
+          rows={schedules.map(({ schedule: sc, contractorName, due }) => ({
+            id: sc.id,
+            title: sc.title,
+            kind: sc.kind,
+            everyMonths: sc.everyMonths,
+            complianceType: sc.complianceType,
+            due,
+            booked: Boolean(due && sc.lastCycleDue && sc.lastCycleDue >= due),
+            leadDays: sc.leadDays,
+            active: sc.active,
+            contractorName,
+            lastTicketId: sc.lastTicketId,
+            lastInspectionId: sc.lastInspectionId,
+          }))}
+          presets={SCHEDULE_PRESETS.filter((p) => !p.needsGas || complianceMeta.gasSupply !== false).map((p) => ({
+            key: p.key,
+            title: p.title,
+            hint: p.hint,
+            kind: p.kind,
+            complianceType: p.complianceType,
+          }))}
+          contractors={contractorRows.map((c) => ({ id: c.id, name: c.name }))}
+          staff={staffRows.map((s) => ({ id: s.id, name: s.name }))}
+        />
+      </AdminSection>
       {overview.closedTickets.length > 0 && (
         <AdminSection title="Finished repairs">{ticketTable(overview.closedTickets)}</AdminSection>
       )}
@@ -521,6 +572,34 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
         <div className="rounded-xl border bg-card p-4">
           <ViewingsList viewings={viewings} empty="No viewings yet." />
         </div>
+      </AdminSection>
+      <AdminSection
+        title="Online booking"
+        description="Times applicants can book themselves on your website."
+      >
+        <ViewingSlotsPanel
+          propertyId={id}
+          available={isAvailable}
+          slots={slots.map((s) => ({ id: s.id, startsAt: s.startsAt.toISOString(), capacity: s.capacity, booked: s.booked }))}
+        />
+      </AdminSection>
+      <AdminSection
+        title="Applicants who'd suit this home"
+        description="From the applicant register: people who enquired in the last four months and are looking for something like this."
+      >
+        <MatchingApplicantsPanel
+          propertyId={id}
+          available={isAvailable}
+          applicants={applicants.map((a) => ({
+            enquiryId: a.enquiryId,
+            name: a.name,
+            contact: [a.email, a.phone].filter(Boolean).join(" · "),
+            summary: a.summary,
+            enquiredAt: a.enquiredAt.toISOString(),
+            wantsAlerts: a.wantsAlerts,
+            alreadySent: a.alreadySent,
+          }))}
+        />
       </AdminSection>
       <AdminSection title="Keys" description="Who has which keys, and when they're due back.">
         <div className="rounded-xl border bg-card p-4">

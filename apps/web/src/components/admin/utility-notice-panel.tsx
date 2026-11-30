@@ -72,7 +72,7 @@ export function UtilityNoticePanel({
           action: "utility_notice",
           kind,
           date,
-          recipients: contacts.filter((c) => c.email.trim()).map((c) => ({ name: c.name.trim(), email: c.email.trim() })),
+          recipients: contacts.filter((c) => c.email.includes("@")).map((c) => ({ name: c.name.trim(), email: c.email.trim() })),
           meters,
           forwarding_address: kind === "move_out" ? forwarding : null,
           save_contacts: save,
@@ -80,10 +80,14 @@ export function UtilityNoticePanel({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; sent?: string[]; failed?: string[] };
       if (!res.ok) {
-        setMessage(data.error ?? "Could not send");
+        setMessage(data.error ?? "Could not save");
         return;
       }
-      setMessage(`Sent to ${data.sent?.length ?? 0}.${data.failed?.length ? ` Failed: ${data.failed.join("; ")}` : ""}`);
+      setMessage(
+        data.sent?.length
+          ? `Saved and emailed ${data.sent.length}.${data.failed?.length ? ` Failed: ${data.failed.join("; ")}` : ""}`
+          : "Saved. Nobody was emailed."
+      );
       router.refresh();
     } finally {
       setBusy(false);
@@ -92,7 +96,9 @@ export function UtilityNoticePanel({
 
   const sent = notices[kind];
   const readings = readingsFor(kind);
-  const ready = date && contacts.some((c) => c.email.includes("@"));
+  const emailCount = contacts.filter((c) => c.email.includes("@")).length;
+  const ready = Boolean(date);
+  const what = kind === "move_in" ? "move-in" : "move-out";
 
   return (
     <div className="rounded-xl border bg-card p-5 shadow-sm">
@@ -112,7 +118,9 @@ export function UtilityNoticePanel({
 
       {sent && (
         <p className="mt-3 text-sm text-muted-foreground">
-          Sent {ukDate(sent.sentAt)} to {sent.to.join(", ")}. You can send it again below.
+          {sent.to.length
+            ? `Sent ${ukDate(sent.sentAt)} to ${sent.to.join(", ")}. You can send it again below.`
+            : `Saved ${ukDate(sent.sentAt)} without emailing anyone. Add an email below to send it.`}
         </p>
       )}
 
@@ -160,7 +168,10 @@ export function UtilityNoticePanel({
         </div>
 
         <div>
-          <Label>Send to</Label>
+          <Label>Email to (optional)</Label>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Leave these blank to just save the date and readings.
+          </p>
           <div className="mt-1.5 space-y-2">
             {contacts.map((c, i) => (
               <div key={i} className="flex gap-2">
@@ -192,8 +203,13 @@ export function UtilityNoticePanel({
             Remember these contacts for other tenancies
           </label>
           <Button className="mt-4" onClick={send} disabled={busy || !ready}>
-            {busy ? "Sending…" : `Send ${kind === "move_in" ? "move-in" : "move-out"} notice`}
+            {busy
+              ? "Saving…"
+              : emailCount
+                ? `Save and email ${what} notice to ${emailCount}`
+                : `Save ${what} details`}
           </Button>
+          {!date && <p className="mt-2 text-xs text-muted-foreground">Add the {what} date first.</p>}
           {message && <p className="mt-2 text-sm text-muted-foreground">{message}</p>}
         </div>
       </div>

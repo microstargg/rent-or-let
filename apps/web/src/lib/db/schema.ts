@@ -207,6 +207,8 @@ export const enquiries = pgTable("enquiries", {
   source: text("source").notNull().default("website"),
   status: text("status").notNull().default("new"),
   pipelineStage: text("pipeline_stage").notNull().default("new"),
+  /** What they're looking for and whether they want new-home emails (lib/lettings/applicant-matching). */
+  criteria: jsonb("criteria"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -434,6 +436,8 @@ export const contractors = pgTable(
     phone: text("phone"),
     trade: text("trade"),
     notes: text("notes"),
+    /** Insurance and trade registrations with expiry dates (see lib/maintenance/contractor-checks.ts). */
+    accreditations: jsonb("accreditations").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("idx_contractors_branch").on(table.branchId)]
@@ -1288,4 +1292,63 @@ export const emailMessages = pgTable(
     index("idx_email_messages_ticket").on(table.ticketId, table.createdAt),
     uniqueIndex("email_messages_provider").on(table.agencyId, table.direction, table.providerId),
   ]
+);
+
+/**
+ * Repeating work for a property: a boiler service every 12 months, a routine
+ * inspection every 6 months, or a gas safety check booked before the current
+ * certificate runs out. The daily job creates the repair or inspection when due.
+ */
+export const maintenanceSchedules = pgTable(
+  "maintenance_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    propertyId: uuid("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    /** "job" creates a repair with a contractor job; "inspection" books a routine inspection. */
+    kind: text("kind").notNull().default("job"),
+    title: text("title").notNull(),
+    category: text("category"),
+    everyMonths: integer("every_months").notNull().default(12),
+    /** When set, the due date follows this certificate's expiry instead of every_months. */
+    complianceType: text("compliance_type"),
+    nextDue: date("next_due"),
+    leadDays: integer("lead_days").notNull().default(14),
+    contractorId: uuid("contractor_id").references(() => contractors.id, { onDelete: "set null" }),
+    assigneeStaffId: text("assignee_staff_id"),
+    notes: text("notes"),
+    active: boolean("active").notNull().default(true),
+    /** Due date of the cycle last created, so a cycle is never created twice. */
+    lastCycleDue: date("last_cycle_due"),
+    lastCreatedAt: timestamp("last_created_at", { withTimezone: true }),
+    lastTicketId: uuid("last_ticket_id"),
+    lastInspectionId: uuid("last_inspection_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_maintenance_schedules_property").on(table.propertyId)]
+);
+
+/** Times staff open for viewings; applicants pick one on the agency website. */
+export const viewingSlots = pgTable(
+  "viewing_slots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    propertyId: uuid("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** How many separate viewers can book this time (open house = more than 1). */
+    capacity: integer("capacity").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_viewing_slots_property").on(table.propertyId, table.startsAt)]
 );

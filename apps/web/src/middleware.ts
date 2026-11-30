@@ -42,6 +42,7 @@ const AUTH_REQUIRED_PREFIXES = [
   "/complaints",
   "/portals",
   "/settings",
+  "/reports",
   "/updates",
 ];
 
@@ -87,7 +88,8 @@ export default async function middleware(request: NextRequest) {
   const isPublic = PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||
-    pathname === "/apple-icon.svg";
+    pathname === "/apple-icon.svg" ||
+    pathname === "/manifest.webmanifest";
 
   const needsAuth =
     pathname === "/" ||

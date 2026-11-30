@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdminApi } from "@/lib/api-auth";
 import { deleteContractor, updateContractor } from "@/lib/db/queries";
 import { parseJsonBody } from "@/lib/api-validation";
+import { parseAccreditations } from "@/lib/maintenance/contractor-checks";
 
 const schema = z.object({
   name: z.string().min(1).optional(),
@@ -10,6 +11,17 @@ const schema = z.object({
   phone: z.string().nullable().optional(),
   trade: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
+  accreditations: z
+    .object({
+      insurance_expires_at: z.string().nullable().optional(),
+      insurance_cover: z.string().nullable().optional(),
+      gas_safe_number: z.string().nullable().optional(),
+      gas_safe_expires_at: z.string().nullable().optional(),
+      electrical_scheme: z.string().nullable().optional(),
+      electrical_number: z.string().nullable().optional(),
+      electrical_expires_at: z.string().nullable().optional(),
+    })
+    .optional(),
 });
 
 export async function PATCH(
@@ -28,6 +40,7 @@ export async function PATCH(
     ...(body.phone !== undefined && { phone: body.phone || null }),
     ...(body.trade !== undefined && { trade: body.trade || null }),
     ...(body.notes !== undefined && { notes: body.notes || null }),
+    ...(body.accreditations && { accreditations: { ...parseAccreditations(body.accreditations) } }),
   });
   if (!row) return NextResponse.json({ error: "Contractor not found" }, { status: 404 });
   return NextResponse.json(row);

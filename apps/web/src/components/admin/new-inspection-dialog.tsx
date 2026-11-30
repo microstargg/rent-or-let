@@ -30,11 +30,17 @@ const TYPES = [
 export function NewInspectionDialog({
   tenancies,
   defaultTenancyId,
+  defaultType = "move_in",
+  triggerLabel = "New inspection",
+  triggerSize = "default",
   staff = [],
   currentStaffId,
 }: {
   tenancies: TenancyOption[];
   defaultTenancyId?: string;
+  defaultType?: (typeof TYPES)[number]["value"];
+  triggerLabel?: string;
+  triggerSize?: "sm" | "default";
   /** Who can do the visit. Leave empty to hide the picker. */
   staff?: { id: string; name: string }[];
   currentStaffId?: string | null;
@@ -42,7 +48,7 @@ export function NewInspectionDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tenancyId, setTenancyId] = useState(defaultTenancyId ?? tenancies[0]?.id ?? "");
-  const [type, setType] = useState<(typeof TYPES)[number]["value"]>("move_in");
+  const [type, setType] = useState<(typeof TYPES)[number]["value"]>(defaultType);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [time, setTime] = useState("10:00");
   const [notify, setNotify] = useState(false);
@@ -101,8 +107,8 @@ export function NewInspectionDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" className="min-h-11">
-          New inspection
+        <Button type="button" size={triggerSize} variant={triggerSize === "sm" ? "outline" : "default"} className={triggerSize === "sm" ? undefined : "min-h-11"}>
+          {triggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent>

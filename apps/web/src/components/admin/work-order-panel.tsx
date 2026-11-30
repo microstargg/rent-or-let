@@ -37,6 +37,8 @@ interface ContractorOption {
   name: string;
   trade?: string | null;
   email?: string | null;
+  /** Insurance or certificate problem from the contractor checks. */
+  warning?: string | null;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -77,7 +79,21 @@ function visitLabel(d: Date | string): string {
 }
 
 function contractorLabel(c: ContractorOption): string {
-  return [c.name, c.trade].filter(Boolean).join(" · ") + (c.email ? "" : " (no email)");
+  return (
+    [c.name, c.trade].filter(Boolean).join(" · ") +
+    (c.email ? "" : " (no email)") +
+    (c.warning ? " (check paperwork)" : "")
+  );
+}
+
+function PaperworkWarning({ contractors, id }: { contractors: ContractorOption[]; id: string }) {
+  const warning = contractors.find((c) => c.id === id)?.warning;
+  if (!warning) return null;
+  return (
+    <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+      {warning} You can still send the job, but check their paperwork first.
+    </p>
+  );
 }
 
 function money(v: string | null): string | null {
@@ -239,6 +255,7 @@ function JobCard({
                 </Button>
               )}
             </div>
+            <PaperworkWarning contractors={contractors} id={pick} />
             <p className="mt-1.5 text-xs text-muted-foreground">
               They get the job by email and can reply to accept, decline or say it&apos;s done.{" "}
               <Link href="/contractors" className="underline">
@@ -487,6 +504,7 @@ function NewJobForm({
               </option>
             ))}
           </select>
+          <PaperworkWarning contractors={contractors} id={contractorId} />
           <p className="mt-1 text-xs text-muted-foreground">
             {contractors.length ? "They get the job by email straight away. " : "You haven't added any contractors yet. "}
             <Link href="/contractors" className="underline">

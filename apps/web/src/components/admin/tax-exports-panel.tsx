@@ -30,6 +30,7 @@ export function TaxExportsPanel({
   const [landlordId, setLandlordId] = useState(landlords[0]?.id ?? "");
   const [year, setYear] = useState(taxYears[0]?.value ?? new Date().getFullYear());
   const [busy, setBusy] = useState<string | null>(null);
+  const [xeroAccount, setXeroAccount] = useState("200");
 
   async function withhold(id: string) {
     setBusy(id);
@@ -65,6 +66,34 @@ export function TaxExportsPanel({
         <Button asChild size="sm" variant="outline" className="mt-3">
           <a href={`/api/admin/finance/export?from=${from}&to=${to}`}>Download CSV</a>
         </Button>
+        <div className="mt-4 border-t pt-3">
+          <p className="text-sm font-medium">Your fee income as invoices</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Management and letting fees for the same dates, laid out for the invoice import in Xero or QuickBooks. Fees are
+            already taken from rent, so mark the invoices paid once they&apos;re in.
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div>
+              <Label className="text-xs" htmlFor="xero_account">
+                Xero income account code
+              </Label>
+              <Input
+                id="xero_account"
+                value={xeroAccount}
+                onChange={(e) => setXeroAccount(e.target.value)}
+                className="w-28"
+              />
+            </div>
+            <Button asChild size="sm" variant="outline">
+              <a href={`/api/admin/finance/export?from=${from}&to=${to}&format=xero&account=${encodeURIComponent(xeroAccount)}`}>
+                For Xero
+              </a>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <a href={`/api/admin/finance/export?from=${from}&to=${to}&format=quickbooks`}>For QuickBooks</a>
+            </Button>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl border bg-card p-4">
