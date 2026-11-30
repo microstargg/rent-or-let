@@ -38,6 +38,11 @@ import { parseUtilityContacts, parseUtilityNotices } from "@/lib/tenancy/utility
 import { ActivityList } from "@/components/admin/activity-list";
 import { getOpeningBalance, getTenancyCredit } from "@/lib/db/queries/tenant-credit";
 import { listOpenTenancyInvoices } from "@/lib/db/queries/finance";
+import { listPropertyKeys } from "@/lib/db/queries/keys";
+import { listAssignableStaff } from "@/lib/db/queries/notifications";
+import { buildMoveOutChecklist, parseMoveOut } from "@/lib/tenancy/move-out";
+import { MoveOutChecklist, StartMoveOutButton } from "@/components/admin/move-out-checklist";
+import { NewInspectionDialog } from "@/components/admin/new-inspection-dialog";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -73,6 +78,7 @@ export default async function TenancyDetailPage({
     rentersOnLiveTenancies(id),
   ]);
   const { tenancy, property, renter, landlord } = detail;
+  const [propertyKeys, staffForVisits] = await Promise.all([listPropertyKeys(property.id), listAssignableStaff()]);
 
   const tenants = [
     { partyId: null as string | null, renter },
@@ -100,6 +106,25 @@ export default async function TenancyDetailPage({
   const newestFirst = [...ledger].reverse();
   const schedule = parseRentSchedule(tenancy);
   const nextRentDue = nextRentDueOnOrAfter(schedule, tenancy.startDate, londonToday());
+
+  const moveOutManual = parseMoveOut(tenancy.metadata);
+  const showMoveOut = Boolean(tenancy.endDate || ended || moveOutManual.started_at);
+  const moveOutSteps = buildMoveOutChecklist({
+    tenancyId: tenancy.id,
+    propertyId: property.id,
+    endDate: tenancy.endDate,
+    ended,
+    manual: moveOutManual,
+    moveOutInspection: moveOut
+      ? { id: moveOut.inspectionId, completed: moveOut.completed, meterCount: moveOut.meters.filter((m) => m.reading.trim()).length }
+      : null,
+    utilitiesSent: Boolean(parseUtilityNotices(tenancy.utilityNotices).move_out),
+    keysOut: propertyKeys.filter((k) => k.holderType !== "office").length,
+    overdue: detail.overdue,
+    depositAmount: tenancy.depositAmount ? Number(tenancy.depositAmount) : 0,
+    depositStatus: detail.depositReturn?.status ?? null,
+    propertyStatus: property.status,
+  });
 
   const attention: Array<{ text: string; tab: string }> = [];
   if (detail.overdue > 0.004) attention.push({ text: `${formatMoney(detail.overdue)} rent overdue`, tab: "money" });
@@ -417,6 +442,36 @@ export default async function TenancyDetailPage({
       id: "move",
       label: "Move in & out",
       content: (
+        <>
+        <AdminSection
+          title="Move-out checklist"
+          description="Everything to do when a tenant leaves. Most steps tick themselves as you record them."
+          className="mt-4"
+        >
+          {showMoveOut ? (
+            <MoveOutChecklist
+              tenancyId={tenancy.id}
+              steps={moveOutSteps}
+              bookCheckout={
+                <NewInspectionDialog
+                  tenancies={[{ id: tenancy.id, propertyId: property.id, label: property.displayAddress }]}
+                  defaultTenancyId={tenancy.id}
+                  defaultType="move_out"
+                  triggerLabel="Book checkout"
+                  triggerSize="sm"
+                  staff={staffForVisits}
+                />
+              }
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 text-sm">
+              <p className="text-muted-foreground">
+                The checklist appears once an end date is set. Start it now if the tenant has told you they&apos;re leaving.
+              </p>
+              <StartMoveOutButton tenancyId={tenancy.id} />
+            </div>
+          )}
+        </AdminSection>
         <AdminSection
           title="Council and utilities"
           description="Tell the council and suppliers who is living there, with the meter readings from the inspection."
@@ -432,6 +487,7 @@ export default async function TenancyDetailPage({
             savedContacts={parseUtilityContacts(branchSettings?.settings.utility_contacts)}
           />
         </AdminSection>
+        </>
       ),
     },
     {

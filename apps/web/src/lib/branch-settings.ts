@@ -46,8 +46,17 @@ export interface BranchSettings {
   utility_contacts?: { name: string; email: string }[];
   /** Ask tenants for a review after a finished repair or once they've settled in (off by default). */
   review_requests?: ReviewRequestSettings;
+  /** Saved bulk message templates (Renters / Landlords > Message). */
+  message_templates?: MessageTemplate[];
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
+}
+
+export interface MessageTemplate {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
 }
 
 export interface ReviewRequestSettings {

@@ -164,6 +164,9 @@ export default async function AdminDashboardPage() {
         <Button asChild variant="outline">
           <Link href="/tenancies">Create tenancy</Link>
         </Button>
+        <Button asChild variant="ghost">
+          <Link href="/reports">Reports</Link>
+        </Button>
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ import { sendEmail } from "@/lib/email/send";
 import { actorOf, logActivity } from "@/lib/db/queries/activity";
 import { logAgreementEvent } from "@/lib/db/queries/agreement-events";
 import { getDefaultBranch, getTenancyById, updateBranchSettings } from "@/lib/db/queries";
-import { listTenancyContacts } from "@/lib/db/queries/tenancy";
+import { listTenancyContacts, setMoveOutStep } from "@/lib/db/queries/tenancy";
 import { parseUtilityNotices, utilityNotice } from "@/lib/tenancy/utility-notices";
 import { formatCurrency } from "@/lib/utils";
 import { RENT_FREQUENCIES, londonToday, rentPeriodLabel } from "@/lib/finance/rent-schedule";
@@ -119,6 +119,18 @@ const actionSchema = z.discriminatedUnion("action", [
     note: z.string().trim().max(500).optional().nullable(),
   }),
   z.object({
+    action: z.literal("move_out_step"),
+    step: z.enum([
+      "start",
+      "meters",
+      "utilities",
+      "forwarding_address",
+      "keys",
+      "relist",
+    ]),
+    done: z.boolean(),
+  }),
+  z.object({
     action: z.literal("send_agreement"),
     additional_terms: z.string().max(8000).optional().nullable(),
     email_links: z.boolean().optional(),
@@ -145,6 +157,14 @@ export async function PATCH(
   };
 
   switch (body.action) {
+    case "move_out_step": {
+      const result = await setMoveOutStep(id, body.step, body.done, actor?.name ?? null);
+      if (!result) return NextResponse.json({ error: "Tenancy not found" }, { status: 404 });
+      if (body.step === "start") await log("move_out_started", "Move-out checklist started");
+      else await log("move_out_step", `Move-out: ${body.step.replaceAll("_", " ")} ${body.done ? "ticked" : "unticked"}`);
+      return NextResponse.json(result);
+    }
+
     case "end": {
       const ended = await endTenancy(id);
       await log("tenancy_ended", "Tenancy ended");

@@ -533,7 +533,38 @@ export async function getInspectionMeters(tenancyId: string, type: "move_in" | "
   const report = parseInspectionReport(row.meta);
   return {
     inspectionId: row.id,
+    completed: Boolean(row.completedAt),
     date: (row.completedAt ?? row.scheduledAt)?.toISOString().slice(0, 10) ?? null,
     meters: report.meters.map((m) => ({ type: m.type, reading: m.reading ?? "" })),
   };
+}
+
+/** Tick or untick a hand-ticked move-out step (see lib/tenancy/move-out.ts). */
+export async function setMoveOutStep(id: string, step: string, done: boolean, by: string | null) {
+  await ensureAgency();
+  const [row] = await db
+    .select({ metadata: tenancies.metadata })
+    .from(tenancies)
+    .where(and(eq(tenancies.id, id), agencyEq(tenancies.agencyId)))
+    .limit(1);
+  if (!row) return null;
+  const meta = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, unknown>;
+  const moveOut = (meta.move_out && typeof meta.move_out === "object" ? meta.move_out : {}) as {
+    started_at?: string;
+    steps?: Record<string, unknown>;
+  };
+  const steps = { ...(moveOut.steps ?? {}) };
+  if (step === "start") {
+    moveOut.started_at = moveOut.started_at ?? new Date().toISOString();
+  } else if (done) {
+    steps[step] = { done_at: new Date().toISOString(), by };
+  } else {
+    delete steps[step];
+  }
+  const next = { ...meta, move_out: { ...moveOut, steps } };
+  await db
+    .update(tenancies)
+    .set({ metadata: next })
+    .where(and(eq(tenancies.id, id), agencyEq(tenancies.agencyId)));
+  return next.move_out;
 }

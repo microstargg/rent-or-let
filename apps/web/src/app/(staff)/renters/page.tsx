@@ -23,6 +23,9 @@ import {
 } from "@/components/admin/admin-page";
 import { Button } from "@/components/ui/button";
 import { displayPersonName } from "@/lib/person-name";
+import { BulkMessageDialog } from "@/components/admin/bulk-message-dialog";
+import { getBranchWithSettings, listTenancies } from "@/lib/db/queries";
+import { isSmsConfigured } from "@/lib/sms/send";
 
 /** Only renters living in (or about to move into) a property need a Right to Rent check, so only they get flagged. */
 function rtrSummary(checkedAt: string | null, expiresAt: string | null, today: string, hasTenancy: boolean) {
@@ -54,6 +57,16 @@ export default async function AdminRentersPage({
     searchRenters({ filter: "rtr", pageSize: 1 }),
     getDefaultBranch(),
   ]);
+  const [settings, letRows] = branch
+    ? await Promise.all([getBranchWithSettings(branch.id), listTenancies(branch.id)])
+    : [null, []];
+  const letProperties = [
+    ...new Map(
+      letRows
+        .filter((t) => t.tenancy.status === "active")
+        .map((t) => [t.tenancy.propertyId, { id: t.tenancy.propertyId, address: t.propertyAddress }])
+    ).values(),
+  ].sort((a, b) => a.address.localeCompare(b.address));
   const tenancyByRenter = await currentTenancyByRenter(
     rows.map((r) => r.id),
     branch?.id
@@ -72,13 +85,21 @@ export default async function AdminRentersPage({
         title="Renters"
         description="Find tenants, open their profile for Right to Rent and documents, or add a new renter."
         actions={
-          <AdminEntityDialog
-            triggerLabel="Add renter"
-            title="Add renter"
-            description="Create a new renter record."
-          >
-            <RenterForm compact />
-          </AdminEntityDialog>
+          <>
+            <BulkMessageDialog
+              audiences={["tenants_all", "tenants_property", "tenants_postcode", "tenants_arrears"]}
+              properties={letProperties}
+              templates={settings?.settings.message_templates ?? []}
+              smsAvailable={isSmsConfigured()}
+            />
+            <AdminEntityDialog
+              triggerLabel="Add renter"
+              title="Add renter"
+              description="Create a new renter record."
+            >
+              <RenterForm compact />
+            </AdminEntityDialog>
+          </>
         }
       />
 
