@@ -43,6 +43,9 @@ export function AdminShell({
           <p className="truncate text-xs text-muted-foreground">{email}</p>
           <div className="flex items-center gap-3" data-staff-shell>
             <AdminSignOut />
+            <Link href="/updates" className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+              What&apos;s new
+            </Link>
             <button
               type="button"
               onClick={openCookieSettings}
