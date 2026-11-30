@@ -12,7 +12,8 @@ function page(title: string, body: string, status = 200) {
 
 async function unsubscribe(token: string | null): Promise<boolean> {
   const data = token ? readUnsubscribeToken(token) : null;
-  if (!data) return false;
+  // Applicant new-home emails use the same signing, with "enquiry:" ids (see /api/v1/public/alerts).
+  if (!data || data.staffId.startsWith("enquiry:")) return false;
   let agency;
   try {
     agency = getAgencyBySlug(data.agencySlug);

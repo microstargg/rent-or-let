@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     phone?: string | null;
     message?: string | null;
     source?: string;
+    looking_for?: { min_beds?: number | null; max_rent?: number | null; areas?: string | null; alerts?: boolean } | null;
   };
 
   if (body.action === "add_enquiry") {
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       phone,
       message: body.message?.trim() || "",
       source,
+      criteria: lookingFor(body.looking_for, Boolean(email)),
     });
     return NextResponse.json({ ok: true }, { status: 201 });
   }
@@ -173,4 +175,22 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+}
+
+/** Applicant register fields on the add-enquiry form. Null when nothing was filled in. */
+function lookingFor(
+  raw: { min_beds?: number | null; max_rent?: number | null; areas?: string | null; alerts?: boolean } | null | undefined,
+  hasEmail: boolean
+) {
+  if (!raw) return null;
+  const minBeds = Number(raw.min_beds) > 0 ? Math.min(10, Math.round(Number(raw.min_beds))) : null;
+  const maxRent = Number(raw.max_rent) > 0 ? Math.round(Number(raw.max_rent)) : null;
+  const areas = (raw.areas ?? "")
+    .split(",")
+    .map((a) => a.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  const alerts = Boolean(raw.alerts) && hasEmail;
+  if (!minBeds && !maxRent && !areas.length && !alerts) return null;
+  return { min_beds: minBeds, max_rent: maxRent, areas, alerts, alerted: [] };
 }

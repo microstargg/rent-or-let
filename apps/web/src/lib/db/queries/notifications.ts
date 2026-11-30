@@ -31,7 +31,8 @@ export type NotificationType =
   | "new_application"
   | "email_reply"
   | "email_received"
-  | "landlord_decision";
+  | "landlord_decision"
+  | "viewing_booked";
 
 export interface NotificationInput {
   type: NotificationType;

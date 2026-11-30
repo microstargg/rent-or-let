@@ -4,6 +4,7 @@ import { listLandlordLedgerBetween } from "@/lib/db/queries/landlord-finance";
 import { csvResponse } from "@/lib/finance/tax-summary-csv";
 import { toCsv } from "@/lib/finance/tax";
 import { displayPersonName } from "@/lib/person-name";
+import { feeLinesToRows, type AccountingFormat, type FeeLine } from "@/lib/finance/accounting-export";
 
 const ACCOUNT: Record<string, string> = {
   rent_received: "Rent received (client)",
@@ -29,6 +30,34 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Give from and to dates (YYYY-MM-DD)" }, { status: 400 });
   }
   const rows = await listLandlordLedgerBetween({ from, to });
+
+  // ?format=xero|quickbooks: the agency's fee income as sales invoices ready to import.
+  const format = url.searchParams.get("format");
+  if (format === "xero" || format === "quickbooks") {
+    const account = (url.searchParams.get("account") ?? "").trim().slice(0, 60);
+    const fees: FeeLine[] = rows
+      .filter((r) => r.entry.entryType === "management_fee" || r.entry.entryType === "letting_fee")
+      .map((r) => {
+        const gross = Math.abs(Number(r.entry.amount));
+        const meta = (r.entry.meta ?? {}) as { net?: number; vat?: number };
+        const vat = typeof meta.vat === "number" ? Math.abs(meta.vat) : 0;
+        const net = typeof meta.net === "number" ? Math.abs(meta.net) : gross - vat;
+        return {
+          id: r.entry.id,
+          date: r.entry.occurredAt.toISOString().slice(0, 10),
+          landlord: displayPersonName(r.landlordFirstName, r.landlordLastName),
+          property: r.propertyAddress ?? "",
+          kind: r.entry.entryType as FeeLine["kind"],
+          memo: r.entry.memo ?? "",
+          net,
+          vat,
+        };
+      });
+    return csvResponse(
+      toCsv(feeLinesToRows(fees, format as AccountingFormat, account)),
+      `letflow-fees-${format}-${from}-to-${to}.csv`
+    );
+  }
   const out: unknown[][] = [
     ["Date", "Contact", "Property", "Account", "Description", "Reference", "Net", "VAT", "Gross"],
   ];

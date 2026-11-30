@@ -37,3 +37,11 @@ export function platformPost(path: string, body: unknown) {
 }
 
 export { PUBLIC_API };
+
+export function platformGet(path: string) {
+  const slug =
+    typeof document !== "undefined" ? document.documentElement.dataset.agency : undefined;
+  return fetch(`${platformClientOrigin()}${path}`, {
+    headers: slug ? { "x-agency-slug": slug } : {},
+  });
+}
