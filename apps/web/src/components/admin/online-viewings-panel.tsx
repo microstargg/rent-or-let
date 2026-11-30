@@ -93,7 +93,7 @@ export function ViewingSlotsPanel({
   return (
     <div className="space-y-3">
       {!available && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           The website only offers these times while the home is marked available.
         </p>
       )}

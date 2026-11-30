@@ -21,9 +21,9 @@ const stateText: Record<HazardStepView["state"], string> = {
 };
 
 const stateClass: Record<HazardStepView["state"], string> = {
-  done: "text-emerald-700 dark:text-emerald-400",
-  overdue: "text-red-600 dark:text-red-400 font-medium",
-  due_soon: "text-amber-700 dark:text-amber-400 font-medium",
+  done: "text-emerald-700",
+  overdue: "text-red-600 font-medium",
+  due_soon: "text-amber-700 font-medium",
   pending: "text-muted-foreground",
   waiting: "text-muted-foreground",
 };

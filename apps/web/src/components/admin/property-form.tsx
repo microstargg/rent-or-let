@@ -67,7 +67,7 @@ function CharCount({ value, max, warnAt }: { value: string; max: number; warnAt?
   const over = len > max;
   const warn = warnAt !== undefined && len > warnAt && !over;
   return (
-    <span className={cn("text-xs", over ? "text-red-600" : warn ? "text-amber-600" : "text-muted-foreground")}>
+    <span className={cn("text-xs", over ? "text-red-600" : warn ? "text-amber-700" : "text-muted-foreground")}>
       {len.toLocaleString()} / {max.toLocaleString()}
       {over && " (too long for portals)"}
     </span>
@@ -935,7 +935,7 @@ export function PropertyForm({ property, imageCount = 0, onSuccess }: PropertyFo
           <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
             <h3 className="text-sm font-semibold">Ready for the portals</h3>
             {readiness.ready ? (
-              <CheckCircle2 className="h-4 w-4 text-green-600" aria-label="Ready" />
+              <CheckCircle2 className="h-4 w-4 text-green-700" aria-label="Ready" />
             ) : (
               <span className="text-xs text-amber-800">{missing.length} to do</span>
             )}
@@ -949,9 +949,9 @@ export function PropertyForm({ property, imageCount = 0, onSuccess }: PropertyFo
                   className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-muted/50"
                 >
                   {item.ok ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" aria-hidden />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-hidden />
                   ) : (
-                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden />
                   )}
                   <span className={item.ok ? "text-muted-foreground" : "font-medium text-amber-900"}>
                     {item.id === "photos" ? (imageCount ? `${imageCount} photos` : "At least one photo") : item.label}

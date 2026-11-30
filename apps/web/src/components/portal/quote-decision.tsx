@@ -27,7 +27,7 @@ export function QuoteDecision({ workOrderId }: { workOrderId: string }) {
     router.refresh();
   }
 
-  if (done) return <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{done}</p>;
+  if (done) return <p className="text-sm font-medium text-emerald-700">{done}</p>;
 
   return (
     <div className="space-y-2">

@@ -88,7 +88,7 @@ export function RenterRightToRentPanel({
           )}
           <div>
             <dt className="text-muted-foreground">Follow-up check</dt>
-            <dd className={`font-medium ${expired ? "text-red-600" : dueSoon ? "text-amber-600" : ""}`}>
+            <dd className={`font-medium ${expired ? "text-red-600" : dueSoon ? "text-amber-700" : ""}`}>
               {expiresAt ? `${expired ? "Overdue since" : "Due"} ${ukDate(expiresAt)}` : "Not needed (no time limit)"}
             </dd>
           </div>

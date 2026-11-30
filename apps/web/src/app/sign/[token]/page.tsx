@@ -96,7 +96,7 @@ export default async function SignAgreementPage({ params }: { params: Promise<{ 
               <span>
                 {s.fullName} <span className="text-muted-foreground">({s.role})</span>
               </span>
-              <span className={s.signedAt ? "text-emerald-600" : "text-muted-foreground"}>
+              <span className={s.signedAt ? "text-emerald-700" : "text-muted-foreground"}>
                 {s.signedAt ? `Signed ${new Date(s.signedAt).toLocaleDateString("en-GB")}` : "Waiting"}
               </span>
             </li>

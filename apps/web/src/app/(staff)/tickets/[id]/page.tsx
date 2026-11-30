@@ -109,9 +109,9 @@ export default async function AdminTicketDetailPage({
       <div
         className={cn(
           "mt-5 rounded-xl border px-4 py-3",
-          step.tone === "action" && "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40",
-          step.tone === "waiting" && "border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40",
-          step.tone === "done" && "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
+          step.tone === "action" && "border-amber-300 bg-amber-50",
+          step.tone === "waiting" && "border-sky-200 bg-sky-50",
+          step.tone === "done" && "border-emerald-200 bg-emerald-50"
         )}
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -256,7 +256,7 @@ export default async function AdminTicketDetailPage({
                         "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm",
                         mine
                           ? m.channel === "internal"
-                            ? "rounded-br-sm border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
+                            ? "rounded-br-sm border border-amber-200 bg-amber-50"
                             : "rounded-br-sm bg-primary text-primary-foreground"
                           : "rounded-bl-sm bg-muted"
                       )}

@@ -90,7 +90,7 @@ function PaperworkWarning({ contractors, id }: { contractors: ContractorOption[]
   const warning = contractors.find((c) => c.id === id)?.warning;
   if (!warning) return null;
   return (
-    <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+    <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
       {warning} You can still send the job, but check their paperwork first.
     </p>
   );
@@ -204,7 +204,7 @@ function JobCard({
   const visitChanged = visit !== toLocalInput(workOrder.scheduledFor);
 
   return (
-    <article className={cn("rounded-xl border bg-card", saysDone && !isDone && "border-amber-300 dark:border-amber-700")}>
+    <article className={cn("rounded-xl border bg-card", saysDone && !isDone && "border-amber-300")}>
       {/* Who and status */}
       <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
         <div className="min-w-0">
@@ -274,9 +274,9 @@ function JobCard({
                 className={cn(
                   "flex gap-2 text-sm",
                   line.tone === "warn"
-                    ? "text-amber-800 dark:text-amber-300"
+                    ? "text-amber-800"
                     : line.tone === "ok"
-                      ? "text-emerald-700 dark:text-emerald-400"
+                      ? "text-emerald-700"
                       : "text-muted-foreground"
                 )}
               >

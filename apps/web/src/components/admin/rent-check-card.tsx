@@ -201,8 +201,8 @@ export function RentCheckCard({
 
       {overdue.length > 0 && (
         <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t bg-red-50/60 px-4 py-2.5 dark:bg-red-950/20">
-            <h3 className="text-sm font-semibold text-red-800 dark:text-red-300">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-l-4 border-l-red-600 bg-red-50 px-4 py-2.5">
+            <h3 className="text-sm font-semibold text-red-800">
               Overdue · {overdue.length} not received · {formatMoney(overdueTotal)}
             </h3>
             {overdue.length > OVERDUE_SHOWN && (

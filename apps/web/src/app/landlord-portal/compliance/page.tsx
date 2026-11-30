@@ -42,7 +42,7 @@ export default async function LandlordPortalCompliance() {
 
       {actions.length > 0 && (
         <AdminSection title="Your actions" description="Things only you can do. Your agent handles everything else.">
-          <ul className="divide-y rounded-xl border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20">
+          <ul className="divide-y rounded-xl border border-amber-300 bg-amber-50/60">
             {actions.map((a) => (
               <li key={a.key} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
