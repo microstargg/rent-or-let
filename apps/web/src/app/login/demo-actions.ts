@@ -1,8 +1,10 @@
 "use server";
 
 import { neon } from "@neondatabase/serverless";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
+import { ensurePreviewOriginTrusted } from "@/lib/auth/preview-origin";
 import { bindRequestAgency } from "@/lib/agency";
 import { DEMO_ACCOUNTS, isDemoAgencySlug, isDemoRole, type DemoRole } from "@/lib/demo/constants";
 import { demoDatabaseUrl, demoProfileStatement } from "@/lib/demo/reset";
@@ -23,6 +25,7 @@ export async function signInToDemo(formData: FormData) {
   if (!password) redirect("/login?error=demo-unavailable");
 
   const account = DEMO_ACCOUNTS[role];
+  await ensurePreviewOriginTrusted((await headers()).get("origin"));
   await auth.signOut().catch(() => undefined);
 
   const signedIn = await auth.signIn.email({ email: account.email, password });
