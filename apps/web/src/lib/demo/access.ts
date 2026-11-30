@@ -13,7 +13,8 @@ export function isDemoAccessExempt(pathname: string): boolean {
     pathname.startsWith("/agencies/") ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||
-    pathname === "/apple-icon.svg"
+    pathname === "/apple-icon.svg" ||
+    pathname === "/manifest.webmanifest"
   );
 }
 

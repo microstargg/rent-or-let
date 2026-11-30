@@ -10,6 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-page";
 import { formatMoney } from "@/lib/portal-format";
+import { AdminEmptyState, AdminSection } from "@/components/admin/admin-page";
+import { listTenantDocuments } from "@/lib/portal/tenant-documents";
+import { FileText } from "lucide-react";
 
 export default async function PortalDashboardPage() {
   const ctx = await requireRenterSession();
@@ -22,6 +25,7 @@ export default async function PortalDashboardPage() {
     listTicketsForRenter(branchId, renterId),
   ]);
 
+  const documents = tenancy ? await listTenantDocuments(tenancy) : [];
   const dueInvoices = invoices.filter((r) => r.invoice.status === "due");
   const openTickets = tickets.filter(
     (t) => !["completed", "cancelled"].includes(t.ticket.status)
@@ -62,6 +66,40 @@ export default async function PortalDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {tenancy && (
+        <AdminSection
+          title="Your documents"
+          description="Your agreement and the safety certificates for your home. Download a copy any time."
+        >
+          {documents.length ? (
+            <ul className="divide-y rounded-xl border bg-card">
+              {documents.map((d) => (
+                <li key={d.key}>
+                  <a
+                    href={d.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40"
+                  >
+                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{d.title}</span>
+                      {d.detail && <span className="block text-sm text-muted-foreground">{d.detail}</span>}
+                    </span>
+                    <span className="text-sm text-primary">Open</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <AdminEmptyState
+              title="No documents yet"
+              description="Your agent will add your agreement and certificates here."
+            />
+          )}
+        </AdminSection>
+      )}
     </div>
   );
 }

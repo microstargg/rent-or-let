@@ -12,6 +12,8 @@ import {
   getActiveTenancyForRenter,
   addTicketMessage,
 } from "@/lib/db/queries";
+import { findFaultProblem } from "@/lib/portal/fault-guide";
+import { logActivity } from "@/lib/db/queries/activity";
 import {
   getStripeAccountId,
   isStripeOnboardingComplete,
@@ -106,6 +108,9 @@ export async function createPortalTicket(input: {
   summary: string;
   description?: string;
   location_area?: string | null;
+  problem?: string | null;
+  tried_tips?: boolean;
+  urgent?: boolean;
 }) {
   const { profile } = await renterContext();
   const branchId = profile.profile.branchId;
@@ -113,6 +118,7 @@ export async function createPortalTicket(input: {
 
   const tenancy = await getActiveTenancyForRenter(renterId, branchId);
   if (!tenancy) throw new Error("No active tenancy found for your profile.");
+  const problem = findFaultProblem(input.problem);
 
   await createTicket({
     branchId,
@@ -122,9 +128,35 @@ export async function createPortalTicket(input: {
     reportedById: renterId,
     source: "portal",
     summary: input.summary,
-    description: input.description ?? null,
+    description:
+      [input.description?.trim(), problem && input.tried_tips ? "The tenant tried the self-help checks first." : null]
+        .filter(Boolean)
+        .join("\n\n") || null,
     locationArea: input.location_area,
+    category: problem?.category ?? null,
+    priority: input.urgent ? "high" : null,
+    isEmergency: Boolean(input.urgent && problem?.emergency),
   });
   revalidatePath("/portal");
   revalidatePath("/portal/tickets");
+}
+
+/** The tenant fixed it with a self-help tip: counted on the reports page, no ticket. */
+export async function recordFaultSelfFixed(problemKey: string) {
+  const { profile } = await renterContext();
+  const problem = findFaultProblem(problemKey);
+  if (!problem) return;
+  const tenancy = await getActiveTenancyForRenter(profile.profile.renterId, profile.profile.branchId);
+  await logActivity(
+    { id: profile.profile.renterId, name: `${profile.renter.firstName} ${profile.renter.lastName}`.trim() },
+    {
+      branchId: profile.profile.branchId,
+      entityType: "fault_guide",
+      propertyId: tenancy?.propertyId ?? null,
+      tenancyId: tenancy?.id ?? null,
+      action: "fault_self_fixed",
+      summary: `Tenant fixed "${problem.label}" with the self-help tips`,
+      meta: { problem: problem.key },
+    }
+  );
 }
