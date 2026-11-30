@@ -91,6 +91,7 @@ export default async function AdminRentersPage({
               properties={letProperties}
               templates={settings?.settings.message_templates ?? []}
               smsAvailable={isSmsConfigured()}
+              label="Message tenants"
             />
             <AdminEntityDialog
               triggerLabel="Add renter"

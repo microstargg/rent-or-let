@@ -13,9 +13,13 @@ export interface MeterReading {
 }
 
 export interface UtilityNoticeRecord {
+  /** When it was saved (and emailed, if `to` has anyone). */
   sentAt: string;
   date: string;
+  /** Empty when the details were saved without emailing anyone. */
   to: string[];
+  meters?: MeterReading[];
+  forwardingAddress?: string | null;
 }
 
 export type UtilityNotices = Partial<Record<UtilityNoticeKind, UtilityNoticeRecord>>;

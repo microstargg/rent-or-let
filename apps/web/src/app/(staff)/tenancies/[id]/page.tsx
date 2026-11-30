@@ -118,7 +118,7 @@ export default async function TenancyDetailPage({
     moveOutInspection: moveOut
       ? { id: moveOut.inspectionId, completed: moveOut.completed, meterCount: moveOut.meters.filter((m) => m.reading.trim()).length }
       : null,
-    utilitiesSent: Boolean(parseUtilityNotices(tenancy.utilityNotices).move_out),
+    utilitiesSent: Boolean(parseUtilityNotices(tenancy.utilityNotices).move_out?.to?.length),
     keysOut: propertyKeys.filter((k) => k.holderType !== "office").length,
     overdue: detail.overdue,
     depositAmount: tenancy.depositAmount ? Number(tenancy.depositAmount) : 0,
@@ -474,7 +474,7 @@ export default async function TenancyDetailPage({
         </AdminSection>
         <AdminSection
           title="Council and utilities"
-          description="Tell the council and suppliers who is living there, with the meter readings from the inspection."
+          description="Record the move-in or move-out date and meter readings. Emailing the council and suppliers is optional."
           className="mt-4"
         >
           <UtilityNoticePanel

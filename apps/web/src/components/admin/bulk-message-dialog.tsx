@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,11 +36,14 @@ export function BulkMessageDialog({
   properties = [],
   templates,
   smsAvailable,
+  label = "Message",
 }: {
   audiences: string[];
   properties?: { id: string; address: string }[];
   templates: Template[];
   smsAvailable: boolean;
+  /** Button text, e.g. "Message tenants". */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [audience, setAudience] = useState(audiences[0] ?? "tenants_all");
@@ -122,8 +126,9 @@ export function BulkMessageDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11">
-          Message
+        <Button type="button" variant="outline" className="min-h-11 gap-2">
+          <Mail className="h-4 w-4" aria-hidden />
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
