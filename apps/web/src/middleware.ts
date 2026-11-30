@@ -42,6 +42,7 @@ const AUTH_REQUIRED_PREFIXES = [
   "/complaints",
   "/portals",
   "/settings",
+  "/reports",
 ];
 
 export default async function middleware(request: NextRequest) {

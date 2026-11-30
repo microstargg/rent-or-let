@@ -8,6 +8,7 @@ import {
   AlertCircle,
   RefreshCw,
   LayoutDashboard,
+  BarChart3,
   Users,
   UserCircle,
   KeyRound,
@@ -27,7 +28,10 @@ import { SidebarNav, type SidebarNavSection } from "@/components/layout/sidebar-
 
 const navSections: SidebarNavSection[] = [
   {
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, match: "exact" }],
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, match: "exact" },
+      { href: "/reports", label: "Reports", icon: BarChart3 },
+    ],
   },
   {
     label: "Portfolio",

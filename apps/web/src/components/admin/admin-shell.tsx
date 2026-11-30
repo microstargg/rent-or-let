@@ -7,6 +7,7 @@ import { AdminSignOut } from "@/components/admin/admin-sign-out";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { InstallAppButton } from "@/components/layout/install-app-button";
+import { GlobalSearchDialog, GlobalSearchTrigger } from "@/components/admin/global-search";
 import { Button } from "@/components/ui/button";
 import { openCookieSettings } from "@/components/compliance/cookie-consent";
 
@@ -26,7 +27,12 @@ export function AdminShell({
       homeHref="/"
       mobileSubtitle="Operations & portfolio"
       headerAction={<NotificationBell />}
-      mobileHeaderAction={<NotificationBell align="right" />}
+      mobileHeaderAction={
+        <>
+          <GlobalSearchTrigger variant="icon" />
+          <NotificationBell align="right" />
+        </>
+      }
       mobileAction={
         <Button asChild variant="secondary" size="sm" className="h-11 shrink-0 px-3">
           <Link href="/jobs/board">Jobs</Link>
@@ -48,9 +54,15 @@ export function AdminShell({
           <InstallAppButton />
         </>
       }
-      renderNav={(onNavigate) => <AdminNav onNavigate={onNavigate} />}
+      renderNav={(onNavigate) => (
+        <>
+          <GlobalSearchTrigger variant="bar" />
+          <AdminNav onNavigate={onNavigate} />
+        </>
+      )}
     >
       {children}
+      <GlobalSearchDialog />
     </SidebarShell>
   );
 }

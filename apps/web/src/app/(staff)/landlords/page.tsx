@@ -20,6 +20,9 @@ import {
 } from "@/components/admin/admin-page";
 import { Button } from "@/components/ui/button";
 import { displayPersonName } from "@/lib/person-name";
+import { BulkMessageDialog } from "@/components/admin/bulk-message-dialog";
+import { getBranchWithSettings, getDefaultBranch } from "@/lib/db/queries";
+import { isSmsConfigured } from "@/lib/sms/send";
 import { landlordBalancesById, landlordPortalStatuses, type PortalStatus } from "@/lib/db/queries/portfolio";
 import { formatMoney } from "@/lib/utils";
 
@@ -49,6 +52,8 @@ export default async function AdminLandlordsPage({
     searchLandlords({ filter: "no_portal", pageSize: 1 }),
     searchLandlords({ filter: "no_register", pageSize: 1 }),
   ]);
+  const branch = await getDefaultBranch();
+  const settings = branch ? await getBranchWithSettings(branch.id) : null;
   const ids = rows.map((r) => r.landlord.id);
   const [portal, balances] = await Promise.all([landlordPortalStatuses(ids), landlordBalancesById(ids)]);
 
@@ -65,13 +70,21 @@ export default async function AdminLandlordsPage({
         title="Landlords"
         description="Look up property owners, invite them to the portal, or add a new landlord."
         actions={
-          <AdminEntityDialog
-            triggerLabel="Add landlord"
-            title="Add landlord"
-            description="Create a new landlord record."
-          >
-            <LandlordForm compact />
-          </AdminEntityDialog>
+          <>
+            <BulkMessageDialog
+              audiences={["landlords_all"]}
+              templates={settings?.settings.message_templates ?? []}
+              smsAvailable={isSmsConfigured()}
+              label="Message landlords"
+            />
+            <AdminEntityDialog
+              triggerLabel="Add landlord"
+              title="Add landlord"
+              description="Create a new landlord record."
+            >
+              <LandlordForm compact />
+            </AdminEntityDialog>
+          </>
         }
       />
 

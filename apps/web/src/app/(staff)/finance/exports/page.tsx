@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getDefaultBranch, listLandlords } from "@/lib/db/queries";
 import { listNrlWithholdLandlords } from "@/lib/db/queries/landlord-finance";
 import { FinanceSubnav } from "@/components/admin/finance-subnav";
@@ -23,6 +24,11 @@ export default async function FinanceExportsPage() {
       <AdminPageHeader
         title="Exports"
         description="Tax summaries for landlords, the non-resident landlord return, and spreadsheets for your accountant."
+        actions={
+          <Link href="/reports" className="text-sm font-medium text-primary hover:underline">
+            Business reports
+          </Link>
+        }
       />
       <FinanceSubnav />
       <div className="mt-6">
