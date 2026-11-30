@@ -21,6 +21,9 @@ import { cn, formatDateTime, humanize } from "@/lib/utils";
 import { displayPersonName } from "@/lib/person-name";
 import { listEmailsForTicket } from "@/lib/db/queries/email";
 import { repairNextStep } from "@/lib/maintenance/repair-next-step";
+import { ContractorDocReader } from "@/components/admin/contractor-doc-reader";
+import { documentReadingAvailable } from "@/lib/ai/document-reading";
+import { mediaTypeFor } from "@/lib/ai/document-fields";
 
 const SENDER: Record<string, { label: string; side: "left" | "right" }> = {
   renter: { label: "Tenant", side: "left" },
@@ -47,13 +50,14 @@ export default async function AdminTicketDetailPage({
   const ticketRow = await getTicketById(id);
   if (!ticketRow) notFound();
 
-  const [messages, workOrders, contractors, docs, staff, emails] = await Promise.all([
+  const [messages, workOrders, contractors, docs, staff, emails, aiReading] = await Promise.all([
     listTicketMessages(id),
     listWorkOrders({ ticketId: id }),
     branch ? listContractors(branch.id) : [],
     listDocumentsForEntity("ticket", id),
     listAssignableStaff(),
     listEmailsForTicket(id, 30).catch(() => []),
+    documentReadingAvailable().catch(() => false),
   ]);
 
   const { ticket, propertyAddress, renterFirstName, renterLastName, renterPhone, renterEmail, renterId } = ticketRow;
@@ -62,6 +66,15 @@ export default async function AdminTicketDetailPage({
   const closed = ticket.status === "completed" || ticket.status === "cancelled";
   const photos = docs.filter((d) => d.kind === "photo" || /\.(jpe?g|png|gif|webp|heic)$/i.test(d.filename ?? d.url));
   const files = docs.filter((d) => !photos.includes(d));
+  const openJobs = workOrders
+    .filter((w) => w.workOrder.status !== "completed" && w.workOrder.status !== "cancelled")
+    .map((w) => ({ id: w.workOrder.id, label: w.contractorName ?? "Job with no contractor" }));
+  const readable = (d: (typeof docs)[number]) =>
+    aiReading && (d.kind === "invoice" || d.kind === "document" || d.kind === "quote") && Boolean(mediaTypeFor(d.filename ?? d.url));
+  const cachedRead = (d: (typeof docs)[number]) => {
+    const r = (d.meta as { ai_read?: { suggestion?: Parameters<typeof ContractorDocReader>[0]["initial"] } } | null)?.ai_read;
+    return r?.suggestion ?? null;
+  };
   const step = repairNextStep(
     ticket.status,
     workOrders.map((w) => ({
@@ -209,6 +222,9 @@ export default async function AdminTicketDetailPage({
                       {doc.filename ?? "File"}
                     </a>
                     <span className="text-xs text-muted-foreground">{humanize(doc.kind)}</span>
+                    {readable(doc) && (
+                      <ContractorDocReader ticketId={ticket.id} documentId={doc.id} jobs={openJobs} initial={cachedRead(doc)} />
+                    )}
                   </li>
                 ))}
               </ul>

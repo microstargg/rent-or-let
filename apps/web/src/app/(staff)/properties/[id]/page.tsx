@@ -27,6 +27,9 @@ import { listSchedulesForProperty, SCHEDULE_PRESETS } from "@/lib/maintenance/sc
 import { listContractors } from "@/lib/db/queries";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
 import { PlannedMaintenancePanel } from "@/components/admin/planned-maintenance-panel";
+import { RefurbProjectsPanel } from "@/components/admin/refurb-panel";
+import { getFundSummary, listProjectsForProperty } from "@/lib/refurb/projects";
+import { describeFundRule } from "@/lib/refurb/fund-rules";
 
 interface EditPropertyPageProps {
   params: Promise<{ id: string }>;
@@ -110,7 +113,7 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
   const { tab } = await searchParams;
   const property = await getPropertyById(id);
   if (!property) notFound();
-  const [keys, viewingRows, activity, requirementRows, overview, emails, schedules, contractorRows, staffRows, slots, applicants] = await Promise.all([
+  const [keys, viewingRows, activity, requirementRows, overview, emails, schedules, contractorRows, staffRows, slots, applicants, refurbs, fund] = await Promise.all([
     listPropertyKeys(id),
     listViewingsForProperty(id),
     listActivity({ propertyId: id }, 30),
@@ -129,6 +132,8 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
       town: property.town,
       street: property.street,
     }).catch(() => []),
+    listProjectsForProperty(id).catch(() => []),
+    getFundSummary(id).catch(() => ({ rule: null, balance: 0, hasLandlord: false })),
   ]);
   const isAvailable = property.status === "available";
   const complianceMeta = propertyComplianceMeta(requirementRows[0]?.property.metadata);
@@ -509,6 +514,16 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
         ) : (
           <AdminEmptyState title="No open repairs" />
         )}
+      </AdminSection>
+      <AdminSection
+        title="Refurb projects"
+        description="Bigger work with a budget and the landlord's sign-off, paid from their refurb fund or rent. Each part is a repair with its own job."
+      >
+        <RefurbProjectsPanel
+          propertyId={id}
+          projects={refurbs}
+          fund={{ ...fund, ruleText: describeFundRule(fund.rule) }}
+        />
       </AdminSection>
       <AdminSection
         title="Planned maintenance"

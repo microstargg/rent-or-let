@@ -49,6 +49,9 @@ export function taxCategory(entryType: string): TaxCategory {
       return "repairs";
     case "payout":
     case "nrl_tax":
+    // Refurb fund moves are the landlord's own money set aside; the works themselves count as repairs.
+    case "refurb_fund_in":
+    case "refurb_fund_out":
       return "not_income";
     default:
       return "other";

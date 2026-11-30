@@ -11,6 +11,7 @@ import {
   attachDocumentToTicket,
   approveWorkOrder,
   completeWorkOrder,
+  listWorkOrders,
 } from "@/lib/db/queries";
 import { assignWorkOrder } from "@/lib/db/queries/notifications";
 import { setTicketHazard } from "@/lib/db/queries/tickets";
@@ -205,6 +206,31 @@ export async function PATCH(
 
     if (wo.action === "complete" && wo.id && wo.final_cost != null) {
       const result = await completeWorkOrder(wo.id, wo.final_cost, wo.client_charge);
+      return NextResponse.json(result);
+    }
+
+    // From a quote or invoice the AI read and the person checked. Only the amounts change.
+    if (wo.action === "set_costs" && wo.id) {
+      const [job] = await listWorkOrders({ ticketId: id }).then((rows) => rows.filter((r) => r.workOrder.id === wo.id));
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      if (job.workOrder.status === "completed" || job.workOrder.status === "cancelled") {
+        return NextResponse.json({ error: "This job is finished, so its costs can't change here." }, { status: 409 });
+      }
+      const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
+      if (wo.cost_estimate !== undefined && !ok(wo.cost_estimate)) return NextResponse.json({ error: "Check the amount" }, { status: 400 });
+      if (wo.final_cost !== undefined && !ok(wo.final_cost)) return NextResponse.json({ error: "Check the amount" }, { status: 400 });
+      const result = await updateWorkOrder(
+        wo.id,
+        {
+          ...(wo.cost_estimate !== undefined && { costEstimate: wo.cost_estimate }),
+          ...(wo.final_cost !== undefined && { finalCost: wo.final_cost }),
+        },
+        { notifyContractor: false }
+      );
+      await ticketLog(
+        "job_costs",
+        wo.cost_estimate !== undefined ? `quote set to £${wo.cost_estimate} from a document` : `contractor cost set to £${wo.final_cost} from a document`
+      );
       return NextResponse.json(result);
     }
 

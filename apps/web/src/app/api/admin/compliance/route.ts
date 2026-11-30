@@ -12,6 +12,7 @@ import {
   createDocument,
 } from "@/lib/db/queries";
 import { parseJsonBody } from "@/lib/api-validation";
+import { mergeComplianceItemMeta } from "@/lib/db/queries/compliance";
 
 const createSchema = z.object({
   property_id: z.string().uuid(),
@@ -91,6 +92,24 @@ export async function POST(request: Request) {
       reference,
       documentId,
     });
+    // What the AI read and the person kept: engineer, result, rating. Shown as a record, never trusted alone.
+    const readNote = form.get("read_note") ? String(form.get("read_note")).slice(0, 2000) : null;
+    if (readNote && item?.id) {
+      try {
+        const read = JSON.parse(readNote) as Record<string, unknown>;
+        await mergeComplianceItemMeta(item.id, {
+          ai_read: {
+            at: new Date().toISOString(),
+            engineer: typeof read.engineer === "string" ? read.engineer : null,
+            result: typeof read.result === "string" ? read.result : null,
+            rating: typeof read.rating === "string" ? read.rating : null,
+            problems: typeof read.problems === "string" ? read.problems : null,
+          },
+        });
+      } catch {
+        // Ignore a malformed note; the certificate itself is saved.
+      }
+    }
     return NextResponse.json(item, { status: 201 });
   }
 

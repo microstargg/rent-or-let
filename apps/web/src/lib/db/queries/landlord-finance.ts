@@ -135,7 +135,22 @@ export async function postRentReceivedToLandlord(data: {
     });
   }
 
-  return { rent: data.rentAmount, fee };
+  // The landlord's refurb fund for this home, if they've set one up. Never blocks the rent posting.
+  const { holdBackForRefurbFund } = await import("@/lib/refurb/projects");
+  const held = await holdBackForRefurbFund({
+    branchId: data.branchId,
+    landlordId: data.landlordId,
+    propertyId: data.propertyId,
+    tenancyId: data.tenancyId,
+    rentAmount: data.rentAmount,
+    paymentId: data.paymentId,
+    occurredAt: data.occurredAt,
+  }).catch((err) => {
+    console.error("[refurb] hold-back failed", err);
+    return 0;
+  });
+
+  return { rent: data.rentAmount, fee, held };
 }
 
 export async function postLandlordAdjustment(data: {

@@ -22,6 +22,7 @@ function money(v: unknown): number {
  * Deposits are held by the deposit schemes, so they are not part of it.
  *
  *   owed to landlords
+ * + refurb funds held for landlords (their money, set aside from rent)
  * + credit held for tenants (overpaid, paid ahead, opening credit; see tenant-credit.ts)
  * + money in not yet allocated (open unmatched bank receipts)
  * + management fees + works charged to landlords   (agency money until moved out)
@@ -38,6 +39,7 @@ export async function getClientAccountCheck(branchId: string, period: MonthPerio
       landlords: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}), 0)`,
       fees: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} = 'management_fee'), 0)`,
       works: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} = 'work_order_cost'), 0)`,
+      funds: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} in ('refurb_fund_in', 'refurb_fund_out')), 0)`,
     })
     .from(landlordLedgerEntries)
     .where(
@@ -107,6 +109,8 @@ export async function getClientAccountCheck(branchId: string, period: MonthPerio
   const lines = [
     { label: "Owed to landlords", amount: money(ledger?.landlords) },
     { label: "Held for tenants (credit)", amount: money(tenantCredit) },
+    // Landlords' own money set aside for refurbs: still in the client account.
+    { label: "Refurb funds held for landlords", amount: money(ledger?.funds) },
     { label: "Money in not yet matched (exceptions)", amount: money(exceptions?.total) },
     { label: "Management fees taken", amount: money(ledger?.fees) },
     { label: "Works charged to landlords", amount: money(ledger?.works) },

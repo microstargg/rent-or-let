@@ -86,6 +86,7 @@ export function LandlordStatementView({
           <AmountRow label="Management fees" value={totals.fees} />
           <AmountRow label="Maintenance / costs" value={totals.costs} />
           <AmountRow label="Adjustments" value={totals.adjustments} />
+          {totals.fund ? <AmountRow label="Refurb fund (held for you)" value={totals.fund} /> : null}
           <hr className="my-2 border-neutral-300" />
           <AmountRow label="Net due to landlord" value={totals.net} bold />
         </div>
@@ -111,6 +112,7 @@ export function LandlordStatementView({
                 ))}
               </>
             )}
+            {property.fund ? <AmountRow label="Refurb fund (held for you)" value={property.fund} /> : null}
             {property.adjustments ? (
               <AmountRow label="Adjustments" value={property.adjustments} />
             ) : null}

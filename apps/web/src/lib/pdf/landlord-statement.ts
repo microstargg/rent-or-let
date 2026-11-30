@@ -16,6 +16,8 @@ export interface LandlordStatementPropertyTotals {
   fees: number;
   costs: number;
   adjustments: number;
+  /** Moved into (negative) or out of (positive) the landlord's refurb fund. */
+  fund?: number;
   net: number;
   count?: number;
   works: LandlordStatementWorkLine[];
@@ -26,6 +28,7 @@ export interface LandlordStatementTotals {
   fees?: number;
   costs?: number;
   adjustments?: number;
+  fund?: number;
   net?: number;
   count?: number;
   works?: LandlordStatementWorkLine[];
@@ -97,6 +100,7 @@ export function renderLandlordStatementPdf(input: LandlordStatementPdfInput): Ui
     row("Management fees", totals.fees),
     row("Maintenance / costs", totals.costs),
     row("Adjustments", totals.adjustments),
+    ...(totals.fund ? [row("Refurb fund (held for you)", totals.fund)] : []),
     { kind: "rule" },
     row("Net due to landlord", totals.net, { bold: true }),
   ];
@@ -115,6 +119,7 @@ export function renderLandlordStatementPdf(input: LandlordStatementPdfInput): Ui
       }
     }
     if (property.adjustments) blocks.push(row("Adjustments", property.adjustments));
+    if (property.fund) blocks.push(row("Refurb fund (held for you)", property.fund));
     blocks.push({ kind: "rule" });
     blocks.push(row("Property net", property.net, { bold: true }));
   }

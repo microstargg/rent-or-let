@@ -1,3 +1,4 @@
+import { isFundEntry } from "../../refurb/fund-rules";
 import type {
   LandlordStatementPropertyTotals,
   LandlordStatementTotals,
@@ -29,6 +30,7 @@ function emptyProperty(
     fees: 0,
     costs: 0,
     adjustments: 0,
+    fund: 0,
     net: 0,
     count: 0,
     works: [],
@@ -44,7 +46,8 @@ function applyEntry(bucket: LandlordStatementPropertyTotals, entry: StatementLed
   else if (entry.entryType === "work_order_cost") {
     bucket.costs += amt;
     if (entry.work) bucket.works.push(entry.work);
-  } else bucket.adjustments += amt;
+  } else if (isFundEntry(entry.entryType)) bucket.fund = (bucket.fund ?? 0) + amt;
+  else bucket.adjustments += amt;
 }
 
 export function groupLandlordStatementTotals(input: {
@@ -65,6 +68,7 @@ export function groupLandlordStatementTotals(input: {
     fees: 0,
     costs: 0,
     adjustments: 0,
+    fund: 0,
     net: 0,
     count: 0,
     works: [],
@@ -86,7 +90,8 @@ export function groupLandlordStatementTotals(input: {
     else if (entry.entryType === "work_order_cost") {
       totals.costs = Number(totals.costs) + Number(entry.amount);
       if (entry.work) totals.works = [...(totals.works ?? []), entry.work];
-    } else totals.adjustments = Number(totals.adjustments) + Number(entry.amount);
+    } else if (isFundEntry(entry.entryType)) totals.fund = Number(totals.fund ?? 0) + Number(entry.amount);
+    else totals.adjustments = Number(totals.adjustments) + Number(entry.amount);
   }
 
   const properties = [...byProperty.values()].sort((a, b) => {
@@ -116,6 +121,7 @@ export function propertyStatementTotals(
     fees: property.fees,
     costs: property.costs,
     adjustments: property.adjustments,
+    fund: property.fund,
     net: property.net,
     count: property.count,
     works: property.works,

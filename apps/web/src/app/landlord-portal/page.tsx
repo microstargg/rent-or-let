@@ -13,19 +13,22 @@ import { formatDate } from "@/lib/utils";
 import { complianceLabel, formatMoney } from "@/lib/portal-format";
 import { listQuotesAwaitingLandlord } from "@/lib/maintenance/landlord-decision";
 import { QuoteDecision } from "@/components/portal/quote-decision";
+import { getFundBalances, listProjectsAwaitingLandlord } from "@/lib/refurb/projects";
 
 export default async function LandlordPortalHome() {
   const ctx = await requireLandlordSession();
   if (!ctx) return null;
 
   const { landlordId, branchId } = ctx.profile.profile;
-  const [props, balance, tickets, compliance, quotes] = await Promise.all([
+  const [props, balance, tickets, compliance, quotes, refurbs] = await Promise.all([
     listPropertiesForLandlord(landlordId),
     getLandlordBalance(landlordId),
     listTicketsForLandlord(landlordId),
     getLandlordCompliance(landlordId, branchId),
     listQuotesAwaitingLandlord(landlordId),
+    listProjectsAwaitingLandlord(landlordId).catch(() => []),
   ]);
+  const funds = await getFundBalances(props.map((p) => p.id)).catch(() => new Map<string, number>());
 
   const propIds = new Set(props.map((p) => p.id));
   const openTickets = tickets.filter(
@@ -139,6 +142,41 @@ export default async function LandlordPortalHome() {
         </AdminSection>
       )}
 
+      {refurbs.length > 0 && (
+        <div id="refurbs" className="scroll-mt-20">
+          <AdminSection
+            title="Planned work to approve"
+            description="Bigger jobs we'd like to do on your properties. Nothing is booked until you approve."
+          >
+            <ul className="space-y-3">
+              {refurbs.map((r) => (
+                <li key={r.id} className="rounded-xl border border-amber-300 bg-card p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{r.title}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {r.address}
+                        {r.targetDate ? ` · aim to finish by ${formatDate(r.targetDate)}` : ""}
+                      </p>
+                    </div>
+                    {r.budget != null && <p className="text-lg font-semibold tabular-nums">{formatMoney(r.budget)}</p>}
+                  </div>
+                  {r.scope && <p className="mt-2 whitespace-pre-wrap text-sm">{r.scope}</p>}
+                  {r.payFromFund && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Paid from your refurb fund first ({formatMoney(r.fundBalance)} held now), then from your rent.
+                    </p>
+                  )}
+                  <div className="mt-3">
+                    <QuoteDecision projectId={r.id} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </AdminSection>
+        </div>
+      )}
+
       {complianceAlerts.length > 0 && (
         <AdminSection
           title="Compliance needing attention"
@@ -171,6 +209,7 @@ export default async function LandlordPortalHome() {
                     <p className="font-medium">{p.displayAddress}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatMoney(p.pricePcm)} pcm · {p.bedrooms} bed {p.propertyType.replaceAll("_", " ")}
+                      {funds.get(p.id) ? ` · Refurb fund ${formatMoney(funds.get(p.id)!)}` : ""}
                     </p>
                   </div>
                   <StatusBadge status={p.status} />

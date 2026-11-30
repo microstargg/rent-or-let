@@ -10,6 +10,7 @@ import { scoreRequirements } from "@/lib/compliance/requirements";
 import { REGISTER_WINDOWS } from "@/lib/compliance/register";
 import { ComplianceActions } from "@/components/admin/compliance-actions";
 import { ComplianceCreateForm } from "@/components/admin/compliance-create-form";
+import { documentReadingAvailable } from "@/lib/ai/document-reading";
 import {
   AdminEmptyState,
   AdminPageHeader,
@@ -58,7 +59,7 @@ export default async function AdminCompliancePage({
       .filter((r) => r.required && !r.item)
       .map((r) => ({ ...r, propertyAddress: property.displayAddress }))
   );
-  const properties = await listAllProperties();
+  const [properties, aiReading] = await Promise.all([listAllProperties(), documentReadingAvailable().catch(() => false)]);
   const atRisk = scores.filter((s) => s.score < 80 || s.expired > 0 || s.expiring > 0);
   const expiredCount = items.filter((i) => i.item.status === "expired").length;
   const expiringCount = items.filter((i) => i.item.status === "expiring").length;
@@ -181,7 +182,10 @@ export default async function AdminCompliancePage({
           <>
             <ComplianceActions />
             <AdminEntityDialog triggerLabel="Add certificate" title="Add certificate" description="Upload the file and set the expiry so reminders go out.">
-              <ComplianceCreateForm properties={properties.map((p) => ({ id: p.id, label: p.displayAddress }))} />
+              <ComplianceCreateForm
+                properties={properties.map((p) => ({ id: p.id, label: p.displayAddress }))}
+                aiReading={aiReading}
+              />
             </AdminEntityDialog>
           </>
         }
