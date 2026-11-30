@@ -61,3 +61,7 @@ database: `AGENCY_SLUG=demo AGENCY_DEMO_DATABASE_URL=... npm run db:setup`.
 ## Vercel previews
 
 Preview deployments (`*.vercel.app`, `VERCEL_ENV=preview`) can't tell the agency from the host, so they use the demo agency and its database, never a real agency's. Set `PREVIEW_AGENCY_SLUG` to pick another agency. Previews need the `AGENCY_DEMO_*` variables and `DEMO_LOGIN_PASSWORD` enabled for the Preview environment, and each preview origin must be a trusted domain in the `letflow-demo` Neon Auth.
+
+Every PR branch gets a new URL (`letflow-platform-git-<branch>-bens-projects-a61fe932.vercel.app`). To avoid adding each one by hand, set `NEON_API_KEY` (a Neon API key, **Preview environment only**) on the `letflow-platform` Vercel project. On the first sign-in to a preview, the app adds that deployment's branch URL (and the deployment URL, if that's the one in use) to the `letflow-demo` Neon Auth trusted domains (`apps/web/src/lib/auth/preview-origin.ts`). `PREVIEW_NEON_PROJECT_ID` / `PREVIEW_NEON_BRANCH_ID` override which Neon Auth is updated. Only the deployment's own URLs are ever added.
+
+Previews are behind Vercel Authentication, so open them while signed in to Vercel. They share the demo database with demo.letflow.app, so a PR's runtime migrations run on the demo before merge (they should stay additive).

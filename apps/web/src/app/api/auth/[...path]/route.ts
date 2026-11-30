@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthForRequest } from "@/lib/auth/factory";
+import { ensurePreviewOriginTrusted } from "@/lib/auth/preview-origin";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { isDemoAgencySlug } from "@/lib/demo/constants";
 
@@ -33,6 +34,7 @@ export async function POST(request: Request, context: AuthRouteContext) {
       return NextResponse.json({ error: "Not available in the demo" }, { status: 403 });
     }
   }
+  await ensurePreviewOriginTrusted(request.headers.get("origin"));
   const { POST: handle } = getAuthForRequest(request).handler();
   return handle(request, context);
 }
