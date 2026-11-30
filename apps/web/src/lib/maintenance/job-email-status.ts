@@ -55,7 +55,7 @@ export function jobEmailStatus(meta: Meta): { text: string; tone: "ok" | "warn" 
   const l = obj(m.landlord_response);
   if (l) {
     out.push({
-      text: `Landlord ${l.action === "approved" ? "approved" : "declined"} by email ${when(l.at)}`,
+      text: `Landlord ${l.action === "approved" ? "approved" : "declined"} ${l.via === "portal" ? "in the portal" : "by email"} ${when(l.at)}${typeof l.note === "string" && l.note ? `: "${l.note.slice(0, 80)}"` : ""}`,
       tone: l.action === "approved" ? "ok" : "warn",
     });
   }
