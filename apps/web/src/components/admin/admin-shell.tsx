@@ -6,6 +6,7 @@ import { AdminNav } from "@/components/admin/admin-nav";
 import { AdminSignOut } from "@/components/admin/admin-sign-out";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
+import { InstallAppButton } from "@/components/layout/install-app-button";
 import { Button } from "@/components/ui/button";
 import { openCookieSettings } from "@/components/compliance/cookie-consent";
 
@@ -44,6 +45,7 @@ export function AdminShell({
               Cookie settings
             </button>
           </div>
+          <InstallAppButton />
         </>
       }
       renderNav={(onNavigate) => <AdminNav onNavigate={onNavigate} />}

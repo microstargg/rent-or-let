@@ -11,7 +11,7 @@ import {
   updateTicketStatus,
   updateWorkOrder,
 } from "@/lib/db/queries/tickets";
-import { notify, notifyStaff, type NotificationInput } from "@/lib/db/queries/notifications";
+import { mergeWorkOrderMeta, tellStaff } from "@/lib/maintenance/landlord-decision";
 import { findReplyToken, updateEmailMeta } from "@/lib/db/queries/email";
 import {
   downloadAttachments,
@@ -82,27 +82,6 @@ async function saveAttachments(
     else files += 1;
   }
   return { photos, files };
-}
-
-async function mergeWorkOrderMeta(id: string, patch: Record<string, unknown>) {
-  await ensureAgency();
-  const [wo] = await db
-    .select({ meta: workOrders.meta })
-    .from(workOrders)
-    .where(and(eq(workOrders.id, id), agencyEq(workOrders.agencyId)))
-    .limit(1);
-  const meta = typeof wo?.meta === "object" && wo.meta ? (wo.meta as Record<string, unknown>) : {};
-  await db
-    .update(workOrders)
-    .set({ meta: { ...meta, ...patch } })
-    .where(and(eq(workOrders.id, id), agencyEq(workOrders.agencyId)));
-}
-
-/** Tell whoever owns the job; with no owner, the admins. */
-async function tellStaff(ticketId: string, n: NotificationInput) {
-  const owner = await latestWorkOrderAssignee(ticketId);
-  if (owner) await notify([owner], n, { instantEmail: true });
-  else await notifyStaff("admins", n, { instantEmail: true });
 }
 
 function attachmentNote(saved: { photos: number; files: number }): string {
