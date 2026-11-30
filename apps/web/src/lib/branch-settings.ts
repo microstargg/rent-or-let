@@ -44,8 +44,18 @@ export interface BranchSettings {
   require_prs_number?: boolean;
   /** Council tax, water and energy contacts for move-in / move-out notices. */
   utility_contacts?: { name: string; email: string }[];
+  /** Ask tenants for a review after a finished repair or once they've settled in (off by default). */
+  review_requests?: ReviewRequestSettings;
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
+}
+
+export interface ReviewRequestSettings {
+  enabled?: boolean;
+  /** The agency's Google (or other) review link. */
+  url?: string;
+  after_repair?: boolean;
+  after_move_in?: boolean;
 }
 
 export interface ClientAccountCheck {

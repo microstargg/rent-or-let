@@ -57,6 +57,14 @@ const patchSchema = z.object({
     .optional(),
   arrears_reminders: z.object({ enabled: z.boolean(), sms: z.boolean() }).optional(),
   landlord_compliance_emails: z.boolean().optional(),
+  review_requests: z
+    .object({
+      enabled: z.boolean(),
+      url: z.string().url().max(500).or(z.literal("")),
+      after_repair: z.boolean(),
+      after_move_in: z.boolean(),
+    })
+    .optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -103,6 +111,9 @@ export async function PATCH(request: Request) {
     ...(body.arrears_reminders !== undefined && { arrears_reminders: body.arrears_reminders }),
     ...(body.landlord_compliance_emails !== undefined && {
       landlord_compliance_emails: body.landlord_compliance_emails,
+    }),
+    ...(body.review_requests !== undefined && {
+      review_requests: { ...body.review_requests, enabled: body.review_requests.enabled && Boolean(body.review_requests.url) },
     }),
   };
 

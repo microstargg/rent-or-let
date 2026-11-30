@@ -5,6 +5,7 @@ import { AgencySettingsClient } from "@/components/admin/agency-settings-client"
 import { StaffTeamClient } from "@/components/admin/staff-team-client";
 import { RegulatorySettingsClient } from "@/components/admin/regulatory-settings-client";
 import { MoneySettingsClient } from "@/components/admin/money-settings-client";
+import { ReviewRequestSettingsCard } from "@/components/admin/review-request-settings";
 import { AdminPageHeader } from "@/components/admin/admin-page";
 import { getLateFeeRules, getManagementFeePercent } from "@/lib/branch-settings";
 import { isSmsConfigured } from "@/lib/sms/send";
@@ -138,6 +139,7 @@ export default async function AdminSettingsPage({
                 text="Your morning email, instant emails, and who gets certificate alerts."
               />
               <AgencySettingsClient {...agencyProps} only={["alert"]} />
+              <ReviewRequestSettingsCard initial={full?.settings.review_requests ?? {}} />
             </>
           )}
 
