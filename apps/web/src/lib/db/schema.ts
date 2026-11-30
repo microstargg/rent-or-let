@@ -1229,3 +1229,63 @@ export const agreementEvents = pgTable(
   },
   (table) => [index("idx_agreement_events_agreement").on(table.agreementId, table.createdAt)]
 );
+
+/**
+ * Reply addresses for repair emails. Each tenant, contractor or landlord email
+ * about a repair carries reply+<agency>.<token>@ so a reply lands back on it.
+ */
+export const emailReplyTokens = pgTable(
+  "email_reply_tokens",
+  {
+    token: text("token").primaryKey(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => tickets.id, { onDelete: "cascade" }),
+    workOrderId: uuid("work_order_id").references(() => workOrders.id, { onDelete: "cascade" }),
+    /** tenant | contractor | landlord */
+    partyType: text("party_type").notNull(),
+    partyId: uuid("party_id"),
+    /** The address we wrote to: replies from anywhere else are logged but not acted on. */
+    email: text("email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_email_reply_tokens_ticket").on(table.ticketId)]
+);
+
+/** Every email Let Flow sends or receives about a property, repair or person. */
+export const emailMessages = pgTable(
+  "email_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id").references(() => branches.id),
+    /** in | out */
+    direction: text("direction").notNull(),
+    /** sent | failed | received */
+    status: text("status").notNull(),
+    /** tenant | landlord | contractor | unknown */
+    partyType: text("party_type"),
+    partyId: uuid("party_id"),
+    fromEmail: text("from_email"),
+    toEmail: text("to_email").notNull(),
+    subject: text("subject").notNull(),
+    bodyText: text("body_text"),
+    propertyId: uuid("property_id").references(() => properties.id, { onDelete: "set null" }),
+    ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+    workOrderId: uuid("work_order_id").references(() => workOrders.id, { onDelete: "set null" }),
+    /** Resend's email id, so a webhook retry is not processed twice. */
+    providerId: text("provider_id"),
+    error: text("error"),
+    meta: jsonb("meta").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_email_messages_property").on(table.propertyId, table.createdAt),
+    index("idx_email_messages_ticket").on(table.ticketId, table.createdAt),
+    uniqueIndex("email_messages_provider").on(table.agencyId, table.direction, table.providerId),
+  ]
+);

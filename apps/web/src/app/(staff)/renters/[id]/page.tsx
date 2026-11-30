@@ -18,6 +18,8 @@ import {
 } from "@/lib/db/queries/renter-documents";
 import { displayPersonName } from "@/lib/person-name";
 import { formatDay, formatMoney } from "@/lib/utils";
+import { EmailHistory } from "@/components/admin/email-history";
+import { listEmailsForParty } from "@/lib/db/queries/email";
 
 function ukDate(iso: string | null | undefined) {
   return formatDay(iso);
@@ -29,10 +31,11 @@ export default async function RenterProfilePage({ params }: { params: Promise<{ 
   if (!profile) notFound();
   const { renter, tenancies, documents, applications } = profile;
   const branch = await getDefaultBranch();
-  const [activity, currentMap, summary] = await Promise.all([
+  const [activity, currentMap, summary, emails] = await Promise.all([
     listActivity({ entityId: renter.id }, 30),
     currentTenancyByRenter([renter.id], branch?.id),
     getRenterActivitySummary(tenancies.map((t) => t.id)),
+    listEmailsForParty("tenant", renter.id, 50).catch(() => []),
   ]);
   const current = currentMap.get(renter.id) ?? null;
   const addressByTenancy = new Map(tenancies.map((t) => [t.id, t.address]));
@@ -213,6 +216,10 @@ export default async function RenterProfilePage({ params }: { params: Promise<{ 
           <p className="whitespace-pre-line rounded-xl border bg-card p-4 text-sm">{renter.notes}</p>
         </AdminSection>
       )}
+
+      <AdminSection title="Emails" description="Emails to and from this renter, newest first.">
+        <EmailHistory emails={emails} />
+      </AdminSection>
 
       <AdminSection title="History">
         <ActivityList entries={activity} />
