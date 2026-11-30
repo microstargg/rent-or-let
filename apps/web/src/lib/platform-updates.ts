@@ -115,7 +115,7 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
           {
             title: "Reports",
             body: "Occupancy, empty homes, arrears by age, fee income by month, top landlords and repair times, all on one page.",
-            where: "Dashboard or Finance > Exports",
+            where: "Reports, in the menu under Dashboard",
             href: "/reports",
           },
           {
@@ -144,6 +144,7 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             title: "Xero and QuickBooks export",
             body: "Download your fee income as an invoice file ready to import into Xero or QuickBooks Online.",
             where: "Finance > Exports",
+            href: "/finance/exports",
           },
         ],
       },
