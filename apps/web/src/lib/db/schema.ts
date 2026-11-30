@@ -207,6 +207,8 @@ export const enquiries = pgTable("enquiries", {
   source: text("source").notNull().default("website"),
   status: text("status").notNull().default("new"),
   pipelineStage: text("pipeline_stage").notNull().default("new"),
+  /** What they're looking for and whether they want new-home emails (lib/lettings/applicant-matching). */
+  criteria: jsonb("criteria"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1329,4 +1331,24 @@ export const maintenanceSchedules = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("idx_maintenance_schedules_property").on(table.propertyId)]
+);
+
+/** Times staff open for viewings; applicants pick one on the agency website. */
+export const viewingSlots = pgTable(
+  "viewing_slots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    propertyId: uuid("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** How many separate viewers can book this time (open house = more than 1). */
+    capacity: integer("capacity").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_viewing_slots_property").on(table.propertyId, table.startsAt)]
 );

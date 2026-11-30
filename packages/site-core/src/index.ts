@@ -54,6 +54,7 @@ export const PUBLIC_API = {
   listings: "/api/v1/public/listings",
   listing: (slug: string) => `/api/v1/public/listings/${encodeURIComponent(slug)}`,
   enquiries: "/api/v1/public/enquiries",
+  viewings: "/api/v1/public/viewings",
   applications: "/api/v1/public/applications",
   complaints: "/api/v1/public/complaints",
   revalidate: "/api/revalidate",

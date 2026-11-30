@@ -33,6 +33,12 @@ export function EnquiryAddForm({ properties }: { properties: { id: string; label
         property_id: fd.get("property_id") || null,
         source: fd.get("source"),
         message: fd.get("message"),
+        looking_for: {
+          min_beds: Number(fd.get("min_beds")) || null,
+          max_rent: Number(fd.get("max_rent")) || null,
+          areas: (fd.get("areas") as string) || null,
+          alerts: fd.get("alerts") === "on",
+        },
       }),
     });
     setLoading(false);
@@ -90,6 +96,25 @@ export function EnquiryAddForm({ properties }: { properties: { id: string; label
           placeholder="What they're looking for, when they can move, pets…"
         />
       </div>
+      <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-3">
+        <legend className="px-1 text-sm font-medium">Looking for (optional)</legend>
+        <div>
+          <Label htmlFor="enq-beds">Bedrooms, at least</Label>
+          <Input id="enq-beds" name="min_beds" type="number" min={0} max={10} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="enq-rent">Rent up to (£ pcm)</Label>
+          <Input id="enq-rent" name="max_rent" type="number" min={0} step={25} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="enq-areas">Areas</Label>
+          <Input id="enq-areas" name="areas" placeholder="TS5, Linthorpe" className="mt-1.5" />
+        </div>
+        <label className="flex items-start gap-2 text-sm sm:col-span-3">
+          <input type="checkbox" name="alerts" className="mt-1" />
+          <span>Email them when a matching home comes up (needs an email address)</span>
+        </label>
+      </fieldset>
       {error && <p className="text-sm text-red-600 sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
         <Button type="submit" disabled={loading}>

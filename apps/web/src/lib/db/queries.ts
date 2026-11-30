@@ -511,18 +511,25 @@ export async function insertEnquiry(data: {
   phone?: string | null;
   message: string;
   source?: string;
+  /** Applicant register: what they're looking for (lib/lettings/applicant-match). */
+  criteria?: unknown;
 }) {
   await ensureAgency();
-  await db.insert(enquiries).values({
-    agencyId: currentAgencyId(),
-    propertyId: data.propertyId ?? null,
-    name: data.name,
-    email: data.email,
-    phone: data.phone,
-    message: data.message,
-    source: data.source ?? "website",
-    status: "new",
-  });
+  const [row] = await db
+    .insert(enquiries)
+    .values({
+      agencyId: currentAgencyId(),
+      propertyId: data.propertyId ?? null,
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      message: data.message,
+      source: data.source ?? "website",
+      status: "new",
+      criteria: data.criteria ?? null,
+    })
+    .returning({ id: enquiries.id });
+  return row ?? null;
 }
 
 export async function listEnquiries() {
