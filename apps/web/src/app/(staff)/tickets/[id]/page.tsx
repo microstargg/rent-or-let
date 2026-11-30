@@ -10,22 +10,30 @@ import {
 } from "@/lib/db/queries";
 import { TicketStatusSelect } from "@/components/admin/ticket-status-select";
 import { TicketMessageForm } from "@/components/admin/ticket-message-form";
+import { TicketPhotoUpload } from "@/components/admin/ticket-photo-upload";
 import { WorkOrderPanel } from "@/components/admin/work-order-panel";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
 import { StatusBadge } from "@/components/admin/admin-page";
-import { Button } from "@/components/ui/button";
 import { HazardClock } from "@/components/admin/hazard-clock";
 import { hazardForTicket, hazardSchedule, parseHazard } from "@/lib/tickets/hazard";
-import { formatDateTime, humanize } from "@/lib/utils";
+import { cn, formatDateTime, humanize } from "@/lib/utils";
 import { displayPersonName } from "@/lib/person-name";
 import { listEmailsForTicket } from "@/lib/db/queries/email";
+import { repairNextStep } from "@/lib/maintenance/repair-next-step";
 
-const SENDER_LABEL: Record<string, string> = {
-  renter: "From tenant",
-  tenant: "From tenant",
-  contractor: "From contractor",
-  landlord: "From landlord",
-  staff: "Staff",
+const SENDER: Record<string, { label: string; side: "left" | "right" }> = {
+  renter: { label: "Tenant", side: "left" },
+  tenant: { label: "Tenant", side: "left" },
+  contractor: { label: "Contractor", side: "left" },
+  landlord: { label: "Landlord", side: "left" },
+  staff: { label: "You", side: "right" },
+};
+
+const SOURCE: Record<string, string> = {
+  email: "by email",
+  portal: "in the tenant portal",
+  staff: "by the office",
+  phone: "by phone",
 };
 
 export default async function AdminTicketDetailPage({
@@ -38,7 +46,7 @@ export default async function AdminTicketDetailPage({
   const ticketRow = await getTicketById(id);
   if (!ticketRow) notFound();
 
-  const [messages, workOrders, contractors, photos, staff, emails] = await Promise.all([
+  const [messages, workOrders, contractors, docs, staff, emails] = await Promise.all([
     listTicketMessages(id),
     listWorkOrders({ ticketId: id }),
     branch ? listContractors(branch.id) : [],
@@ -51,138 +59,127 @@ export default async function AdminTicketDetailPage({
   const tenantName = renterFirstName || renterLastName ? displayPersonName(renterFirstName ?? "", renterLastName ?? "") : null;
   const hazard = hazardForTicket(ticket);
   const closed = ticket.status === "completed" || ticket.status === "cancelled";
-  const imageDocs = photos.filter(
-    (d) => d.kind === "photo" || /\.(jpe?g|png|gif|webp)$/i.test(d.filename ?? d.url)
+  const photos = docs.filter((d) => d.kind === "photo" || /\.(jpe?g|png|gif|webp|heic)$/i.test(d.filename ?? d.url));
+  const files = docs.filter((d) => !photos.includes(d));
+  const step = repairNextStep(
+    ticket.status,
+    workOrders.map((w) => ({
+      status: w.workOrder.status,
+      contractorId: w.workOrder.contractorId,
+      contractorName: w.contractorName,
+      scheduledFor: w.workOrder.scheduledFor,
+      meta: w.workOrder.meta,
+    }))
   );
-  const otherDocs = photos.filter((d) => !imageDocs.includes(d));
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="ghost" size="sm" className="min-h-11 px-2">
-          <Link href="/tickets">← Tickets</Link>
-        </Button>
-        <Button asChild variant="outline" size="sm" className="min-h-11">
-          <Link href="/jobs/board">Jobs board</Link>
-        </Button>
-      </div>
+    <div className="mx-auto max-w-6xl">
+      <Link href="/tickets" className="text-sm text-muted-foreground hover:text-foreground">
+        ← Tickets
+      </Link>
 
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      {/* Header */}
+      <header className="mt-2 flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{ticket.summary}</h1>
-          <p className="mt-1 text-muted-foreground">
-            <Link href={`/properties/${ticket.propertyId}?tab=repairs`} className="hover:underline">
+          <div className="flex flex-wrap items-center gap-2">
+            {ticket.isEmergency && <StatusBadge status="Emergency" tone="danger" />}
+            {ticket.priority && !ticket.isEmergency && (
+              <StatusBadge status={`${humanize(ticket.priority)} priority`} tone={ticket.priority === "urgent" || ticket.priority === "high" ? "warning" : "neutral"} />
+            )}
+            {ticket.category && <StatusBadge status={humanize(ticket.category)} tone="neutral" />}
+          </div>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">{ticket.summary}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            <Link href={`/properties/${ticket.propertyId}?tab=repairs`} className="font-medium text-foreground hover:underline">
               {propertyAddress}
             </Link>
-            {ticket.tenancyId && (
-              <>
-                {" · "}
-                <Link href={`/tenancies/${ticket.tenancyId}`} className="hover:underline">
-                  Tenancy
-                </Link>
-              </>
-            )}
+            {ticket.locationArea && <> · {ticket.locationArea}</>}
+            {" · "}Reported {formatDateTime(ticket.createdAt)}
+            {SOURCE[ticket.source] ? ` ${SOURCE[ticket.source]}` : ""}
           </p>
-          {tenantName && (
-            <p className="mt-1 text-sm">
-              <span className="text-muted-foreground">Tenant: </span>
-              {renterId ? (
-                <Link href={`/renters/${renterId}`} className="font-medium hover:underline">
-                  {tenantName}
-                </Link>
-              ) : (
-                tenantName
-              )}
-              {renterPhone && (
-                <>
-                  {" · "}
-                  <a href={`tel:${renterPhone}`} className="text-primary hover:underline">
-                    {renterPhone}
-                  </a>
-                </>
-              )}
-              {!renterPhone && renterEmail && (
-                <>
-                  {" · "}
-                  <a href={`mailto:${renterEmail}`} className="text-primary hover:underline">
-                    {renterEmail}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-          {ticket.priority && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <StatusBadge status={ticket.priority} tone="info" />
-            </div>
-          )}
         </div>
-        <TicketStatusSelect id={ticket.id} status={ticket.status} />
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">Repair status</span>
+          <TicketStatusSelect id={ticket.id} status={ticket.status} />
+        </div>
+      </header>
+
+      {/* What happens next */}
+      <div
+        className={cn(
+          "mt-5 rounded-xl border px-4 py-3",
+          step.tone === "action" && "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40",
+          step.tone === "waiting" && "border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40",
+          step.tone === "done" && "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
+        )}
+      >
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {step.tone === "action" ? "Next step" : step.tone === "waiting" ? "Waiting on" : "Done"}
+        </p>
+        <p className="mt-0.5 font-semibold">{step.title}</p>
+        {step.detail && <p className="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>}
       </div>
 
-      {ticket.description && (
-        <p className="mt-4 rounded-xl border bg-muted/20 p-4 text-sm">{ticket.description}</p>
-      )}
-
-      {(hazard || !closed) && (
-        <div className="mt-4">
-          <HazardClock
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Jobs first on phones: it's what people come here to do. */}
+        <aside className="space-y-6 lg:order-2">
+          <WorkOrderPanel
             ticketId={ticket.id}
-            level={hazard?.level ?? null}
-            awareAt={hazard?.awareAt ?? null}
-            saved={Boolean(parseHazard(ticket.hazard))}
-            steps={
-              hazard
-                ? hazardSchedule(hazard).map((s) => ({ ...s, dueAt: s.dueAt?.toISOString() ?? null }))
-                : []
-            }
+            workOrders={workOrders}
+            contractors={contractors.map((c) => ({ id: c.id, name: c.name, trade: c.trade, email: c.email }))}
+            staff={staff}
           />
-        </div>
-      )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <WorkOrderPanel
-          ticketId={ticket.id}
-          workOrders={workOrders}
-          contractors={contractors.map((c) => ({ id: c.id, name: c.name }))}
-          staff={staff}
-        />
-
-        <div>
-          <h2 className="font-semibold">Updates</h2>
-          <div className="mt-3 space-y-2">
-            {messages.map((m) => (
-              <div key={m.id} className="rounded-xl border p-3 text-sm">
-                <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>
-                    {SENDER_LABEL[m.senderType] ?? humanize(m.senderType)} · {formatDateTime(m.createdAt)}
-                  </span>
-                  {m.channel === "email" && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">By email</span>
+          <section className="rounded-xl border bg-card p-4 text-sm">
+            <h2 className="text-base font-semibold">Tenant</h2>
+            {tenantName ? (
+              <dl className="mt-2 space-y-1">
+                <div>
+                  {renterId ? (
+                    <Link href={`/renters/${renterId}`} className="font-medium hover:underline">
+                      {tenantName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{tenantName}</span>
                   )}
-                  {(m.senderType === "contractor" || m.senderType === "landlord") && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">By email · team only</span>
-                  )}
-                  {m.senderType === "staff" &&
-                    (m.channel === "internal" ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">Internal note</span>
-                    ) : (
-                      <span className="rounded bg-sky-100 px-1.5 py-0.5 font-medium text-sky-900">Sent to tenant</span>
-                    ))}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
-              </div>
-            ))}
-            {!messages.length && (
-              <p className="text-sm text-muted-foreground">No updates yet</p>
+                </div>
+                {renterPhone && (
+                  <div>
+                    <a href={`tel:${renterPhone}`} className="text-primary hover:underline">
+                      {renterPhone}
+                    </a>
+                  </div>
+                )}
+                {renterEmail && (
+                  <div className="truncate">
+                    <a href={`mailto:${renterEmail}`} className="text-primary hover:underline">
+                      {renterEmail}
+                    </a>
+                  </div>
+                )}
+                {ticket.tenancyId && (
+                  <div className="pt-1">
+                    <Link href={`/tenancies/${ticket.tenancyId}`} className="text-muted-foreground hover:underline">
+                      View tenancy
+                    </Link>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <p className="mt-2 text-muted-foreground">No tenant on this repair.</p>
             )}
-          </div>
+          </section>
+        </aside>
 
-          {imageDocs.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-sm font-medium">Photos</h3>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {imageDocs.map((doc) => (
+        <div className="min-w-0 space-y-6 lg:order-1">
+          {/* The problem */}
+          <section className="rounded-xl border bg-card p-4">
+            <h2 className="text-base font-semibold">The problem</h2>
+            <p className="mt-2 whitespace-pre-wrap text-sm">{ticket.description || "No details given."}</p>
+
+            {photos.length > 0 && (
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {photos.map((doc) => (
                   <a
                     key={doc.id}
                     href={doc.url}
@@ -191,42 +188,100 @@ export default async function AdminTicketDetailPage({
                     className="overflow-hidden rounded-lg border bg-muted/30"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={doc.url}
-                      alt={doc.filename ?? "Ticket photo"}
-                      className="aspect-square w-full object-cover"
-                    />
+                    <img src={doc.url} alt={doc.filename ?? "Repair photo"} className="aspect-square w-full object-cover" />
                   </a>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          {otherDocs.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-sm font-medium">Files</h3>
-              <ul className="mt-2 space-y-1 text-sm">
-                {otherDocs.map((doc) => (
-                  <li key={doc.id}>
-                    <a href={doc.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            {files.length > 0 && (
+              <ul className="mt-4 space-y-1 text-sm">
+                {files.map((doc) => (
+                  <li key={doc.id} className="flex flex-wrap items-center gap-2">
+                    <a href={doc.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
                       {doc.filename ?? "File"}
                     </a>
-                    <span className="text-muted-foreground"> · {humanize(doc.kind)}</span>
+                    <span className="text-xs text-muted-foreground">{humanize(doc.kind)}</span>
                   </li>
                 ))}
               </ul>
+            )}
+
+            <div className="mt-4">
+              <TicketPhotoUpload ticketId={ticket.id} />
             </div>
+          </section>
+
+          {(hazard || !closed) && (
+            <HazardClock
+              ticketId={ticket.id}
+              level={hazard?.level ?? null}
+              awareAt={hazard?.awareAt ?? null}
+              saved={Boolean(parseHazard(ticket.hazard))}
+              steps={hazard ? hazardSchedule(hazard).map((s) => ({ ...s, dueAt: s.dueAt?.toISOString() ?? null })) : []}
+            />
           )}
 
+          {/* Conversation */}
+          <section className="rounded-xl border bg-card">
+            <div className="border-b px-4 py-3">
+              <h2 className="text-base font-semibold">Messages</h2>
+              <p className="text-xs text-muted-foreground">Tenant, contractor and landlord emails and replies, oldest first.</p>
+            </div>
+            <ol className="space-y-3 px-4 py-4">
+              {messages.map((m) => {
+                const base = SENDER[m.senderType] ?? { label: humanize(m.senderType), side: "left" as const };
+                const contractor = m.senderType === "contractor" ? contractors.find((c) => c.id === m.senderId) : null;
+                const who = {
+                  ...base,
+                  label: contractor
+                    ? `${contractor.name} (contractor)`
+                    : (m.senderType === "renter" || m.senderType === "tenant") && renterFirstName
+                      ? `${renterFirstName} (tenant)`
+                      : base.label,
+                };
+                const mine = who.side === "right";
+                const teamOnly = m.channel === "internal" || m.senderType === "contractor" || m.senderType === "landlord";
+                return (
+                  <li key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                    <div
+                      className={cn(
+                        "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm",
+                        mine
+                          ? m.channel === "internal"
+                            ? "rounded-br-sm border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
+                            : "rounded-br-sm bg-primary text-primary-foreground"
+                          : "rounded-bl-sm bg-muted"
+                      )}
+                    >
+                      <p className={cn("text-xs", mine && m.channel !== "internal" ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                        <span className="font-medium">{who.label}</span>
+                        {m.channel === "email" || m.senderType === "contractor" || m.senderType === "landlord" ? " · by email" : ""}
+                        {mine && m.channel === "internal" ? " · team note" : ""}
+                        {!mine && teamOnly ? " · team only" : ""}
+                        {" · "}
+                        {formatDateTime(m.createdAt)}
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p>
+                    </div>
+                  </li>
+                );
+              })}
+              {!messages.length && <li className="text-sm text-muted-foreground">No messages yet.</li>}
+            </ol>
+            <div className="border-t bg-muted/20 px-4 py-4">
+              <TicketMessageForm ticketId={ticket.id} tenantEmail={renterEmail} />
+            </div>
+          </section>
+
           {emails.length > 0 && (
-            <details className="mt-4 rounded-xl border p-3 text-sm">
-              <summary className="cursor-pointer font-medium">Emails about this repair ({emails.length})</summary>
+            <details className="rounded-xl border bg-card p-4 text-sm">
+              <summary className="cursor-pointer font-semibold">Email log ({emails.length})</summary>
               <ul className="mt-2 divide-y">
                 {emails.map((e) => (
                   <li key={e.id} className="py-2">
                     <p className="text-xs text-muted-foreground">
-                      {e.direction === "out" ? `To ${e.toEmail}` : `From ${e.fromEmail ?? "unknown"}`} ·{" "}
-                      {formatDateTime(e.createdAt)}
+                      {e.direction === "out" ? `To ${e.toEmail}` : `From ${e.fromEmail ?? "unknown"}`} · {formatDateTime(e.createdAt)}
                       {e.status === "failed" && <span className="ml-1 font-medium text-destructive">Not sent</span>}
                     </p>
                     <p className="mt-0.5">{e.subject}</p>
@@ -235,12 +290,7 @@ export default async function AdminTicketDetailPage({
               </ul>
             </details>
           )}
-
-          <div className="mt-4">
-            <TicketMessageForm ticketId={ticket.id} />
-          </div>
         </div>
-
       </div>
     </div>
   );

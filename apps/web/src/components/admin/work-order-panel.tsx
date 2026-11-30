@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/admin/admin-page";
 import { JobAssigneeSelect, type StaffOption } from "@/components/admin/assignee-select";
-import { formatMoney, formatDay } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { jobEmailStatus } from "@/lib/maintenance/job-email-status";
 
 interface WorkOrderRow {
   workOrder: {
     id: string;
     status: string;
+    contractorId?: string | null;
     assigneeStaffId: string | null;
     scheduledFor: Date | null;
     costEstimate: string | null;
@@ -31,6 +32,58 @@ interface WorkOrderRow {
   } | null;
 }
 
+interface ContractorOption {
+  id: string;
+  name: string;
+  trade?: string | null;
+  email?: string | null;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Needs a contractor",
+  assigned: "With contractor",
+  awaiting_approval: "Waiting for landlord",
+  approved: "Approved",
+  completed: "Complete",
+  cancelled: "Cancelled",
+};
+
+/** datetime-local value in UK time. */
+function toLocalInput(d: Date | string | null): string {
+  if (!d) return "";
+  const date = new Date(d);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+function visitLabel(d: Date | string): string {
+  return new Date(d).toLocaleString("en-GB", {
+    timeZone: "Europe/London",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function contractorLabel(c: ContractorOption): string {
+  return [c.name, c.trade].filter(Boolean).join(" · ") + (c.email ? "" : " (no email)");
+}
+
+function money(v: string | null): string | null {
+  return v == null || v === "" ? null : formatMoney(Number(v));
+}
+
 export function WorkOrderPanel({
   ticketId,
   workOrders,
@@ -39,139 +92,318 @@ export function WorkOrderPanel({
 }: {
   ticketId: string;
   workOrders: WorkOrderRow[];
-  contractors: { id: string; name: string }[];
+  contractors: ContractorOption[];
   staff?: StaffOption[];
 }) {
-  const router = useRouter();
-  const [showForm, setShowForm] = useState(false);
-  const [contractorId, setContractorId] = useState(contractors[0]?.id ?? "");
-  const [assigneeId, setAssigneeId] = useState("");
-  const [estimate, setEstimate] = useState("");
-  const [charge, setCharge] = useState("");
-  const [scheduledFor, setScheduledFor] = useState("");
-  const [finalCosts, setFinalCosts] = useState<Record<string, string>>({});
-  const [charges, setCharges] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
-
-  async function patch(body: unknown) {
-    setLoading(true);
-    try {
-      await fetch(`/api/admin/tickets/${ticketId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      router.refresh();
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [showForm, setShowForm] = useState(workOrders.length === 0);
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Jobs</h2>
-        {!showForm && (
+    <section aria-labelledby="jobs-heading">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="jobs-heading" className="text-base font-semibold">
+          {workOrders.length > 1 ? "Jobs" : "Job"}
+        </h2>
+        {!showForm && workOrders.length > 0 && (
           <Button type="button" size="sm" variant="outline" onClick={() => setShowForm(true)}>
-            Add job
+            Add another job
           </Button>
         )}
       </div>
 
       <div className="mt-3 space-y-3">
-        {workOrders.map(({ workOrder, contractorName, invoice }) => {
-          const costValue =
-            finalCosts[workOrder.id] ??
-            workOrder.finalCost ??
-            workOrder.costEstimate ??
-            "";
-          const chargeValue = charges[workOrder.id] ?? workOrder.clientCharge ?? "";
-          const cost = Number(workOrder.finalCost ?? workOrder.costEstimate ?? 0);
-          const billed = Number(workOrder.clientCharge ?? 0) || cost;
-          const isDone =
-            workOrder.status === "completed" || workOrder.status === "cancelled";
+        {workOrders.map((row) => (
+          <JobCard key={row.workOrder.id} ticketId={ticketId} row={row} contractors={contractors} staff={staff} />
+        ))}
+        {showForm && (
+          <NewJobForm
+            ticketId={ticketId}
+            contractors={contractors}
+            staff={staff}
+            onDone={() => setShowForm(false)}
+            canCancel={workOrders.length > 0}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
 
-          return (
-            <div key={workOrder.id} className="rounded-xl border p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium">{contractorName ?? "Unassigned"}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {workOrder.costEstimate && `Est £${workOrder.costEstimate}`}
-                    {workOrder.finalCost && ` · Contractor £${workOrder.finalCost}`}
-                    {workOrder.clientCharge && ` · Client £${workOrder.clientCharge}`}
-                    {cost > 0 && billed !== cost && ` · Margin ${formatMoney((billed - cost))}`}
-                    {workOrder.scheduledFor &&
-                      ` · ${formatDay(workOrder.scheduledFor)}`}
-                  </p>
-                  {jobEmailStatus(workOrder.meta as Record<string, unknown> | null).map((line) => (
-                    <p
-                      key={line.text}
-                      className={
-                        line.tone === "warn"
-                          ? "mt-1 text-xs font-medium text-amber-700 dark:text-amber-400"
-                          : line.tone === "ok"
-                            ? "mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-                            : "mt-1 text-xs text-muted-foreground"
-                      }
-                    >
-                      {line.text}
-                    </p>
-                  ))}
-                  {invoice && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Invoice {formatMoney(Number(invoice.amount))} · {formatDay(invoice.dueDate)} ·{" "}
-                      {invoice.status.replaceAll("_", " ")}
-                    </p>
-                  )}
-                </div>
-                <StatusBadge status={workOrder.status} />
-              </div>
+function usePatch(ticketId: string) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function patch(body: unknown): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/tickets/${ticketId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string; reason?: string };
+        setError(j.error ?? (j.reason === "no-email" ? "This contractor has no email address" : "Couldn't save"));
+        return false;
+      }
+      router.refresh();
+      return true;
+    } catch {
+      setError("Couldn't save");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { patch, busy, error };
+}
 
-              {!isDone && staff.length > 0 && (
-                <JobAssigneeSelect
-                  ticketId={ticketId}
-                  workOrderId={workOrder.id}
-                  value={workOrder.assigneeStaffId}
-                  staff={staff}
-                />
+function JobCard({
+  ticketId,
+  row,
+  contractors,
+  staff,
+}: {
+  ticketId: string;
+  row: WorkOrderRow;
+  contractors: ContractorOption[];
+  staff: StaffOption[];
+}) {
+  const { workOrder, contractorName, invoice } = row;
+  const { patch, busy, error } = usePatch(ticketId);
+  const isDone = workOrder.status === "completed" || workOrder.status === "cancelled";
+  const hasContractor = Boolean(workOrder.contractorId);
+  const emailLines = jobEmailStatus(workOrder.meta as Record<string, unknown> | null);
+  const saysDone = emailLines.some((l) => l.text.startsWith("Contractor says done"));
+
+  const [changing, setChanging] = useState(!hasContractor);
+  const [pick, setPick] = useState(workOrder.contractorId ?? "");
+  const [visit, setVisit] = useState(toLocalInput(workOrder.scheduledFor));
+  const [finishing, setFinishing] = useState(saysDone);
+  const [cost, setCost] = useState(workOrder.finalCost ?? workOrder.costEstimate ?? "");
+  const [charge, setCharge] = useState(workOrder.clientCharge ?? "");
+
+  const cost$ = Number(workOrder.finalCost ?? workOrder.costEstimate ?? 0);
+  const billed = Number(workOrder.clientCharge ?? 0) || cost$;
+  const visitChanged = visit !== toLocalInput(workOrder.scheduledFor);
+
+  return (
+    <article className={cn("rounded-xl border bg-card", saysDone && !isDone && "border-amber-300 dark:border-amber-700")}>
+      {/* Who and status */}
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Contractor</p>
+          <p className="mt-0.5 truncate text-base font-semibold">{contractorName ?? "None yet"}</p>
+        </div>
+        <StatusBadge status={STATUS_LABEL[workOrder.status] ?? workOrder.status} tone={
+          workOrder.status === "completed" || workOrder.status === "approved"
+            ? "success"
+            : workOrder.status === "awaiting_approval" || workOrder.status === "draft"
+              ? "warning"
+              : "info"
+        } />
+      </div>
+
+      <div className="space-y-4 px-4 py-3">
+        {/* Pick or change contractor */}
+        {!isDone && (changing || !hasContractor) && (
+          <div className="rounded-lg bg-muted/40 p-3">
+            <Label htmlFor={`pick-${workOrder.id}`}>{hasContractor ? "Change contractor" : "Pick a contractor"}</Label>
+            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+              <select
+                id={`pick-${workOrder.id}`}
+                value={pick}
+                onChange={(e) => setPick(e.target.value)}
+                className="min-h-11 min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Choose…</option>
+                {contractors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {contractorLabel(c)}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                className="min-h-11"
+                disabled={busy || !pick || pick === workOrder.contractorId}
+                onClick={async () => {
+                  if (await patch({ work_order: { action: "set_contractor", id: workOrder.id, contractor_id: pick } })) setChanging(false);
+                }}
+              >
+                {busy ? "Sending…" : "Send job"}
+              </Button>
+              {hasContractor && (
+                <Button type="button" variant="ghost" className="min-h-11" onClick={() => setChanging(false)}>
+                  Cancel
+                </Button>
               )}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              They get the job by email and can reply to accept, decline or say it&apos;s done.{" "}
+              <Link href="/contractors" className="underline">
+                Add a contractor
+              </Link>
+            </p>
+          </div>
+        )}
 
-              {!isDone && (
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                  {workOrder.status === "awaiting_approval" && (
-                    <Button
-                      type="button"
-                      className="min-h-11"
-                      disabled={loading}
-                      onClick={() =>
-                        patch({
-                          work_order: { action: "approve", id: workOrder.id },
-                        })
-                      }
-                    >
-                      Approve
-                    </Button>
+        {/* Email trail */}
+        {emailLines.length > 0 && (
+          <ul className="space-y-1">
+            {emailLines.map((line) => (
+              <li
+                key={line.text}
+                className={cn(
+                  "flex gap-2 text-sm",
+                  line.tone === "warn"
+                    ? "text-amber-800 dark:text-amber-300"
+                    : line.tone === "ok"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-muted-foreground"
+                )}
+              >
+                <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-current" />
+                {line.text}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Facts */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Visit</dt>
+            <dd className="font-medium">{workOrder.scheduledFor ? visitLabel(workOrder.scheduledFor) : "Not booked"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Quote</dt>
+            <dd className="font-medium">{money(workOrder.costEstimate) ?? "None yet"}</dd>
+          </div>
+          {(workOrder.finalCost || workOrder.clientCharge) && (
+            <>
+              <div>
+                <dt className="text-xs text-muted-foreground">Contractor cost</dt>
+                <dd className="font-medium">{money(workOrder.finalCost) ?? "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Charge landlord</dt>
+                <dd className="font-medium">
+                  {money(workOrder.clientCharge) ?? "Same as cost"}
+                  {cost$ > 0 && billed !== cost$ && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">margin {formatMoney(billed - cost$)}</span>
                   )}
-                  <div className="min-w-[8rem] flex-1">
-                    <Label htmlFor={`final-${workOrder.id}`}>Contractor £</Label>
+                </dd>
+              </div>
+            </>
+          )}
+          {invoice && (
+            <div className="col-span-2">
+              <dt className="text-xs text-muted-foreground">Invoice</dt>
+              <dd className="font-medium">
+                {formatMoney(Number(invoice.amount))} · {invoice.status.replaceAll("_", " ")}
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {!isDone && (
+          <>
+            {/* Visit */}
+            <div>
+              <Label htmlFor={`visit-${workOrder.id}`}>{workOrder.scheduledFor ? "Move the visit" : "Book the visit"}</Label>
+              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id={`visit-${workOrder.id}`}
+                  type="datetime-local"
+                  className="min-h-11 flex-1"
+                  value={visit}
+                  onChange={(e) => setVisit(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={busy || !visitChanged}
+                  onClick={() =>
+                    void patch({
+                      work_order: {
+                        action: "schedule",
+                        id: workOrder.id,
+                        scheduled_for: visit ? new Date(visit).toISOString() : null,
+                      },
+                    })
+                  }
+                >
+                  Save visit
+                </Button>
+              </div>
+              {hasContractor && <p className="mt-1 text-xs text-muted-foreground">The contractor is emailed the new time.</p>}
+            </div>
+
+            {staff.length > 0 && (
+              <JobAssigneeSelect ticketId={ticketId} workOrderId={workOrder.id} value={workOrder.assigneeStaffId} staff={staff} />
+            )}
+
+            {/* Actions */}
+            <div className="flex flex-wrap gap-2 border-t pt-3">
+              {workOrder.status === "awaiting_approval" && (
+                <Button
+                  type="button"
+                  className="min-h-11"
+                  disabled={busy}
+                  onClick={() => void patch({ work_order: { action: "approve", id: workOrder.id } })}
+                >
+                  Approve quote
+                </Button>
+              )}
+              {!finishing && (
+                <Button
+                  type="button"
+                  variant={saysDone ? "default" : "outline"}
+                  className="min-h-11"
+                  onClick={() => setFinishing(true)}
+                >
+                  Complete job…
+                </Button>
+              )}
+              {hasContractor && !changing && (
+                <Button type="button" variant="ghost" className="min-h-11" onClick={() => setChanging(true)}>
+                  Change contractor
+                </Button>
+              )}
+              {hasContractor && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11"
+                  disabled={busy}
+                  onClick={() => void patch({ work_order: { action: "resend", id: workOrder.id } })}
+                >
+                  Resend job email
+                </Button>
+              )}
+            </div>
+
+            {finishing && (
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-sm font-medium">Complete the job</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">This raises the contractor&apos;s invoice and charges the landlord.</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor={`final-${workOrder.id}`}>Contractor cost £</Label>
                     <Input
                       id={`final-${workOrder.id}`}
                       type="number"
                       step="0.01"
                       inputMode="decimal"
                       className="mt-1 min-h-11"
-                      value={costValue}
-                      onChange={(e) =>
-                        setFinalCosts((prev) => ({
-                          ...prev,
-                          [workOrder.id]: e.target.value,
-                        }))
-                      }
+                      value={cost}
+                      onChange={(e) => setCost(e.target.value)}
                     />
                   </div>
-                  <div className="min-w-[8rem] flex-1">
-                    <Label htmlFor={`charge-${workOrder.id}`}>Charge client £</Label>
+                  <div>
+                    <Label htmlFor={`charge-${workOrder.id}`}>Charge landlord £</Label>
                     <Input
                       id={`charge-${workOrder.id}`}
                       type="number"
@@ -179,69 +411,107 @@ export function WorkOrderPanel({
                       inputMode="decimal"
                       className="mt-1 min-h-11"
                       placeholder="Same as cost"
-                      value={chargeValue}
-                      onChange={(e) =>
-                        setCharges((prev) => ({
-                          ...prev,
-                          [workOrder.id]: e.target.value,
-                        }))
-                      }
+                      value={charge}
+                      onChange={(e) => setCharge(e.target.value)}
                     />
                   </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     type="button"
                     className="min-h-11"
-                    disabled={loading}
+                    disabled={busy || cost === ""}
                     onClick={() =>
-                      patch({
+                      void patch({
                         work_order: {
                           action: "complete",
                           id: workOrder.id,
-                          final_cost: Number(
-                            costValue || workOrder.costEstimate || 0
-                          ),
-                          client_charge: chargeValue ? Number(chargeValue) : null,
+                          final_cost: Number(cost),
+                          client_charge: charge ? Number(charge) : null,
                         },
                       })
                     }
                   >
-                    Complete
+                    Complete job
+                  </Button>
+                  <Button type="button" variant="ghost" className="min-h-11" onClick={() => setFinishing(false)}>
+                    Cancel
                   </Button>
                 </div>
-              )}
-            </div>
-          );
-        })}
-        {!workOrders.length && (
-          <p className="text-sm text-muted-foreground">No jobs yet</p>
+              </div>
+            )}
+          </>
         )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
+    </article>
+  );
+}
 
-      {showForm && (
-      <div className="mt-3 space-y-3 rounded-xl border p-4">
-          <p className="text-sm font-medium">New job</p>
+function NewJobForm({
+  ticketId,
+  contractors,
+  staff,
+  onDone,
+  canCancel,
+}: {
+  ticketId: string;
+  contractors: ContractorOption[];
+  staff: StaffOption[];
+  onDone: () => void;
+  canCancel: boolean;
+}) {
+  const { patch, busy, error } = usePatch(ticketId);
+  const [contractorId, setContractorId] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [estimate, setEstimate] = useState("");
+  const [visit, setVisit] = useState("");
+  const [more, setMore] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-dashed bg-card p-4">
+      <p className="text-sm font-medium">{canCancel ? "New job" : "Send this repair to a contractor"}</p>
+      <div className="mt-3 space-y-3">
+        <div>
+          <Label htmlFor="wo_contractor">Contractor</Label>
+          <select
+            id="wo_contractor"
+            value={contractorId}
+            onChange={(e) => setContractorId(e.target.value)}
+            className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2 text-sm"
+          >
+            <option value="">Choose…</option>
+            {contractors.map((c) => (
+              <option key={c.id} value={c.id}>
+                {contractorLabel(c)}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {contractors.length ? "They get the job by email straight away. " : "You haven't added any contractors yet. "}
+            <Link href="/contractors" className="underline">
+              Add a contractor
+            </Link>
+          </p>
+        </div>
+
+        {more ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Label htmlFor="wo_contractor">Contractor</Label>
-              <select
-                id="wo_contractor"
-                value={contractorId}
-                onChange={(e) => setContractorId(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border px-3 py-2 text-sm"
-              >
-                <option value="">Unassigned</option>
-                {contractors.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Missing someone?{" "}
-                <Link href="/contractors" className="underline">
-                  Add contractors
-                </Link>
-              </p>
+            <div>
+              <Label htmlFor="wo_visit">Visit (if already agreed)</Label>
+              <Input id="wo_visit" type="datetime-local" className="mt-1 min-h-11" value={visit} onChange={(e) => setVisit(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="wo_estimate">Quote £ (if known)</Label>
+              <Input
+                id="wo_estimate"
+                type="number"
+                step="0.01"
+                inputMode="decimal"
+                className="mt-1 min-h-11"
+                value={estimate}
+                onChange={(e) => setEstimate(e.target.value)}
+              />
             </div>
             {staff.length > 0 && (
               <div className="sm:col-span-2">
@@ -250,7 +520,7 @@ export function WorkOrderPanel({
                   id="wo_assignee"
                   value={assigneeId}
                   onChange={(e) => setAssigneeId(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border px-3 py-2 text-sm"
+                  className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2 text-sm"
                 >
                   <option value="">Nobody yet</option>
                   {staff.map((s) => (
@@ -259,78 +529,43 @@ export function WorkOrderPanel({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  They get a notification and see it in My jobs and their morning email.
-                </p>
               </div>
             )}
-            <div>
-              <Label htmlFor="wo_estimate">Contractor estimate (£)</Label>
-              <Input
-                id="wo_estimate"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                className="mt-1 min-h-11"
-                placeholder="0.00"
-                value={estimate}
-                onChange={(e) => setEstimate(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="wo_charge">Charge client (£)</Label>
-              <Input
-                id="wo_charge"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                className="mt-1 min-h-11"
-                placeholder="Same as cost"
-                value={charge}
-                onChange={(e) => setCharge(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="wo_schedule">Schedule</Label>
-              <Input
-                id="wo_schedule"
-                type="date"
-                className="mt-1 min-h-11"
-                value={scheduledFor}
-                onChange={(e) => setScheduledFor(e.target.value)}
-              />
-            </div>
           </div>
+        ) : (
+          <button type="button" className="text-sm text-primary underline-offset-2 hover:underline" onClick={() => setMore(true)}>
+            Add a visit time, quote or staff member
+          </button>
+        )}
+
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            className="min-h-11 w-full sm:w-auto"
-            disabled={loading}
-            onClick={() => {
-              void patch({
+            className="min-h-11"
+            disabled={busy}
+            onClick={async () => {
+              const ok = await patch({
                 work_order: {
                   action: "create",
                   contractor_id: contractorId || null,
                   assignee_staff_id: assigneeId || null,
                   cost_estimate: estimate ? Number(estimate) : null,
-                  client_charge: charge ? Number(charge) : null,
-                  scheduled_for: scheduledFor || null,
+                  scheduled_for: visit ? new Date(visit).toISOString() : null,
                 },
-              }).then(() => {
-                setEstimate("");
-                setCharge("");
-                setScheduledFor("");
-                setAssigneeId("");
-                setShowForm(false);
               });
+              if (ok) onDone();
             }}
           >
-            Save job
+            {busy ? "Saving…" : contractorId ? "Send job" : "Save job without a contractor"}
           </Button>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => setShowForm(false)}>
-            Cancel
-          </Button>
+          {canCancel && (
+            <Button type="button" variant="ghost" className="min-h-11" onClick={onDone}>
+              Cancel
+            </Button>
+          )}
         </div>
-      )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </div>
     </div>
   );
 }
