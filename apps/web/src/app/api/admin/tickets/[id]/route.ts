@@ -175,6 +175,29 @@ export async function PATCH(
       return NextResponse.json(row);
     }
 
+    // Pick or change the contractor. The new contractor is emailed the job.
+    if (wo.action === "set_contractor" && wo.id) {
+      const result = await updateWorkOrder(wo.id, { contractorId: wo.contractor_id || null });
+      if (!result) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      await ticketLog("job_contractor", wo.contractor_id ? "contractor changed" : "contractor removed");
+      return NextResponse.json(result);
+    }
+
+    // Book or move the visit. The contractor gets an updated job email.
+    if (wo.action === "schedule" && wo.id) {
+      const result = await updateWorkOrder(wo.id, {
+        scheduledFor: wo.scheduled_for ? new Date(wo.scheduled_for) : null,
+      });
+      if (!result) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      return NextResponse.json(result);
+    }
+
+    if (wo.action === "resend" && wo.id) {
+      const { emailContractorJob } = await import("@/lib/maintenance/repair-emails");
+      const result = await emailContractorJob(wo.id, { kind: "updated" });
+      return NextResponse.json(result, { status: result.sent ? 200 : 400 });
+    }
+
     if (wo.action === "approve" && wo.id) {
       const result = await approveWorkOrder(wo.id);
       return NextResponse.json(result);
