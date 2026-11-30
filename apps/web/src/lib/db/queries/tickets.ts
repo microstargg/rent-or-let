@@ -338,7 +338,7 @@ export async function createWorkOrder(data: {
       contractorId: data.contractorId,
       assigneeStaffId: data.assigneeStaffId ?? null,
       scheduledFor: data.scheduledFor,
-      status: data.status ?? "draft",
+      status: data.status ?? (data.contractorId ? "assigned" : "draft"),
       costEstimate: data.costEstimate != null ? String(data.costEstimate) : null,
       clientCharge: data.clientCharge != null ? String(data.clientCharge) : null,
     })
@@ -348,6 +348,11 @@ export async function createWorkOrder(data: {
   }
   if (row?.contractorId) {
     await notifyContractorOfJob(row).catch((err) => console.error("[maintenance] contractor email failed", err));
+  }
+  if (row && data.costEstimate != null) {
+    // Runs the approval-limit check (and asks the landlord) the same way an edit would.
+    const res = await updateWorkOrder(row.id, { costEstimate: data.costEstimate }, { notifyContractor: false });
+    return res?.workOrder ?? row;
   }
   return row;
 }
@@ -381,6 +386,9 @@ export async function updateWorkOrder(
   const threshold = settings.work_order_approval_threshold ?? 250;
 
   let nextStatus = data.status;
+  // Picking a contractor moves a draft job on; taking them off moves it back.
+  if (!nextStatus && data.contractorId && existing.status === "draft") nextStatus = "assigned";
+  if (!nextStatus && data.contractorId === null && existing.status === "assigned") nextStatus = "draft";
   const estimate =
     data.costEstimate !== undefined
       ? data.costEstimate
@@ -416,6 +424,11 @@ export async function updateWorkOrder(
 
   const newMeta = { ...existingMeta };
   if (nextStatus === "approved") newMeta.approved = true;
+  // A new contractor starts with a clean slate: the last one's answer no longer applies.
+  if (data.contractorId !== undefined && data.contractorId !== existing.contractorId) {
+    delete newMeta.contractor_response;
+    delete newMeta.last_contractor_notify;
+  }
 
   await db
     .update(workOrders)
