@@ -87,6 +87,8 @@ export function LandlordStatementView({
           <AmountRow label="Maintenance / costs" value={totals.costs} />
           <AmountRow label="Adjustments" value={totals.adjustments} />
           {totals.fund ? <AmountRow label="Refurb fund (held for you)" value={totals.fund} /> : null}
+          {totals.advance ? <AmountRow label="Work paid up front by the agency" value={totals.advance} /> : null}
+          {totals.repaid ? <AmountRow label="Repaid to the agency from rent" value={totals.repaid} /> : null}
           <hr className="my-2 border-neutral-300" />
           <AmountRow label="Net due to landlord" value={totals.net} bold />
         </div>
@@ -113,6 +115,8 @@ export function LandlordStatementView({
               </>
             )}
             {property.fund ? <AmountRow label="Refurb fund (held for you)" value={property.fund} /> : null}
+            {property.advance ? <AmountRow label="Work paid up front by the agency" value={property.advance} /> : null}
+            {property.repaid ? <AmountRow label="Repaid to the agency from rent" value={property.repaid} /> : null}
             {property.adjustments ? (
               <AmountRow label="Adjustments" value={property.adjustments} />
             ) : null}
@@ -147,6 +151,12 @@ export function LandlordStatementView({
             <p className="mt-1 text-xs text-neutral-500">
               Not included above. It is passed to you when the rent it covers falls due.
             </p>
+          </div>
+        ) : null}
+        {totals.owedToAgency && totals.owedToAgency > 0 ? (
+          <div className="mt-4">
+            <AmountRow label="Still owed to the agency for work paid up front" value={totals.owedToAgency} />
+            <p className="mt-1 text-xs text-neutral-500">Repaid from your rent as agreed. No interest or fees are charged.</p>
           </div>
         ) : null}
         <p className="mt-6 text-xs leading-relaxed text-neutral-500">

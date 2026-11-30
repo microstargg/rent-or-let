@@ -52,6 +52,9 @@ export function taxCategory(entryType: string): TaxCategory {
     // Refurb fund moves are the landlord's own money set aside; the works themselves count as repairs.
     case "refurb_fund_in":
     case "refurb_fund_out":
+    // Work the agency paid up front, and repaying it: the work itself is already counted as repairs.
+    case "agency_advance":
+    case "advance_recovery":
       return "not_income";
     default:
       return "other";

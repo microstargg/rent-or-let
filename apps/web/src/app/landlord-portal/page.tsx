@@ -13,7 +13,8 @@ import { formatDate } from "@/lib/utils";
 import { complianceLabel, formatMoney } from "@/lib/portal-format";
 import { listQuotesAwaitingLandlord } from "@/lib/maintenance/landlord-decision";
 import { QuoteDecision } from "@/components/portal/quote-decision";
-import { getFundBalances, listProjectsAwaitingLandlord } from "@/lib/refurb/projects";
+import { getFundBalances, getOwedToAgency, listProjectsAwaitingLandlord } from "@/lib/refurb/projects";
+import { describeUpfront } from "@/lib/refurb/fund-rules";
 
 export default async function LandlordPortalHome() {
   const ctx = await requireLandlordSession();
@@ -28,7 +29,10 @@ export default async function LandlordPortalHome() {
     listQuotesAwaitingLandlord(landlordId),
     listProjectsAwaitingLandlord(landlordId).catch(() => []),
   ]);
-  const funds = await getFundBalances(props.map((p) => p.id)).catch(() => new Map<string, number>());
+  const [funds, owedToAgency] = await Promise.all([
+    getFundBalances(props.map((p) => p.id)).catch(() => new Map<string, number>()),
+    getOwedToAgency(landlordId).catch(() => 0),
+  ]);
 
   const propIds = new Set(props.map((p) => p.id));
   const openTickets = tickets.filter(
@@ -45,6 +49,16 @@ export default async function LandlordPortalHome() {
       href: "/landlord-portal/statements",
       link: "View statements",
     },
+    ...(owedToAgency > 0
+      ? [
+          {
+            label: "Owed to us for work paid up front",
+            value: formatMoney(owedToAgency),
+            href: "/landlord-portal/statements",
+            link: "Repaid from your rent, no interest",
+          },
+        ]
+      : []),
     {
       label: "Properties",
       value: props.length,
@@ -162,6 +176,7 @@ export default async function LandlordPortalHome() {
                     {r.budget != null && <p className="text-lg font-semibold tabular-nums">{formatMoney(r.budget)}</p>}
                   </div>
                   {r.scope && <p className="mt-2 whitespace-pre-wrap text-sm">{r.scope}</p>}
+                  {r.upfront && <p className="mt-2 text-sm font-medium">{describeUpfront(r.upfront)}</p>}
                   {r.payFromFund && (
                     <p className="mt-2 text-sm text-muted-foreground">
                       Paid from your refurb fund first ({formatMoney(r.fundBalance)} held now), then from your rent.

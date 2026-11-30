@@ -89,3 +89,60 @@ export function projectSpend(jobs: ProjectJobLine[]): { quoted: number; spent: n
   }
   return { quoted: round2(quoted), spent: round2(spent) };
 }
+
+/**
+ * Agency pays up front: with the landlord's written agreement, the agency pays
+ * the contractor from its own (office) account and is repaid from the
+ * landlord's rent until cleared. Cost recovery only: never interest or fees.
+ *
+ *   agency_advance    positive: the job cost the agency covered, so the
+ *                     landlord's balance isn't pushed below zero by it
+ *   advance_recovery  negative: taken from rent to repay the agency
+ * Owed to the agency = sum of both.
+ */
+export const ADVANCE = "agency_advance";
+export const RECOVERY = "advance_recovery";
+export const ADVANCE_ENTRY_TYPES = [ADVANCE, RECOVERY] as const;
+
+export function isAdvanceEntry(entryType: string): boolean {
+  return entryType === ADVANCE || entryType === RECOVERY;
+}
+
+export interface UpfrontTerms {
+  /** all = keep everything due to the landlord until cleared; fixed = up to `amount` from each rent payment */
+  recovery: "all" | "fixed";
+  amount: number | null;
+}
+
+export function parseUpfrontTerms(raw: unknown): UpfrontTerms | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (r.recovery === "all") return { recovery: "all", amount: null };
+  const amount = Number(r.amount);
+  if (r.recovery === "fixed" && Number.isFinite(amount) && amount > 0) return { recovery: "fixed", amount: round2(amount) };
+  return null;
+}
+
+/** How much of what one rent payment leaves for the landlord goes to repay the agency. */
+export function recoveryAmount(terms: UpfrontTerms, available: number, owed: number): number {
+  if (!(available > 0) || !(owed > 0)) return 0;
+  const want = terms.recovery === "all" ? available : Math.min(terms.amount ?? 0, available);
+  return Math.max(0, round2(Math.min(want, owed)));
+}
+
+export function owedToAgencyFrom(entries: { entryType: string; amount: number | string }[]): number {
+  return round2(entries.filter((e) => isAdvanceEntry(e.entryType)).reduce((s, e) => s + Number(e.amount), 0));
+}
+
+/** Rough months to repay, for the warning shown before the landlord agrees. Null if it can't be worked out. */
+export function monthsToRepay(owed: number, perMonth: number): number | null {
+  if (!(owed > 0)) return 0;
+  if (!(perMonth > 0)) return null;
+  return Math.ceil(owed / perMonth - 1e-9);
+}
+
+export function describeUpfront(terms: UpfrontTerms): string {
+  return terms.recovery === "all"
+    ? "The agency pays the contractors up front and keeps the rent due to you until it's repaid. No interest or fees."
+    : `The agency pays the contractors up front and takes up to £${(terms.amount ?? 0).toFixed(2)} from each rent payment until it's repaid. No interest or fees.`;
+}

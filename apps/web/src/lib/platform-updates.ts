@@ -34,7 +34,7 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
     id: "2026-12-01",
     date: "2026-12-01",
-    title: "Refurb projects, refurb funds and quicker paperwork",
+    title: "Refurb projects, paying up front and quicker paperwork",
     summary:
       "Plan bigger work with a budget and the landlord's sign-off, let landlords build up a refurb fund from their rent, and fill in certificates and contractor costs from the document.",
     sections: [
@@ -49,6 +49,11 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
           {
             title: "Refurb fund",
             body: "With the landlord's agreement, hold back a % or a fixed amount of each rent payment for work on that home, up to a cap. The money stays in the client account, shows on their statements and portal, and refurb projects can pay from it first. You can release it back to the landlord at any time. It's always the landlord's own money: the agency never lends.",
+            where: "Property page > Repairs tab > Refurb projects",
+          },
+          {
+            title: "Pay for work up front and get it back from rent",
+            body: "On a refurb project, tick \"Agency pays the contractors up front\" and choose how it's repaid: all the rent due to the landlord, or a set amount from each payment. The landlord sees and agrees these terms when they approve. Once the work is charged, each rent payment repays you automatically until it's cleared, with no interest or fees. Statements and the landlord portal show what's still owed, and the client account check allows for it. Pay the contractors from your office account, not the client account.",
             where: "Property page > Repairs tab > Refurb projects",
           },
         ],

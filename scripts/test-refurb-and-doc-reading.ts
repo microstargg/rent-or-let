@@ -12,6 +12,10 @@ import {
   holdBackAmount,
   parseFundRule,
   projectSpend,
+  monthsToRepay,
+  owedToAgencyFrom,
+  parseUpfrontTerms,
+  recoveryAmount,
 } from "../apps/web/src/lib/refurb/fund-rules";
 import { groupLandlordStatementTotals } from "../apps/web/src/lib/operations/finance/statement-totals";
 import { summariseForTax } from "../apps/web/src/lib/finance/tax";
@@ -131,5 +135,49 @@ const tax = summariseForTax([
 ]);
 assert.equal(tax.other, 0);
 assert.equal(tax.profit, 550);
+
+// Agency pays up front: terms, recovery, owed
+assert.equal(parseUpfrontTerms({ recovery: "fixed", amount: 0 }), null);
+assert.deepEqual(parseUpfrontTerms({ recovery: "all" }), { recovery: "all", amount: null });
+const all = parseUpfrontTerms({ recovery: "all" })!;
+const fixed500 = parseUpfrontTerms({ recovery: "fixed", amount: 500 })!;
+assert.equal(recoveryAmount(all, 660, 5000), 660);
+assert.equal(recoveryAmount(all, 660, 200), 200); // never more than owed
+assert.equal(recoveryAmount(fixed500, 660, 5000), 500);
+assert.equal(recoveryAmount(fixed500, 300, 5000), 300); // never more than the rent leaves
+assert.equal(recoveryAmount(all, 0, 5000), 0);
+assert.equal(owedToAgencyFrom([
+  { entryType: "agency_advance", amount: "5000" },
+  { entryType: "advance_recovery", amount: "-660" },
+  { entryType: "work_order_cost", amount: "-5000" },
+]), 4340);
+assert.equal(monthsToRepay(5000, 660), 8);
+assert.equal(monthsToRepay(5000, 0), null);
+
+// Statement for the month the £5,000 job is done and first rent comes in:
+// landlord is paid nothing, the agency gets 660 back, and net is 0.
+const upfrontMonth = groupLandlordStatementTotals({
+  entries: [
+    { propertyId: "p1", entryType: "work_order_cost", amount: -5000 },
+    { propertyId: "p1", entryType: "agency_advance", amount: 5000 },
+    { propertyId: "p1", entryType: "rent_received", amount: 750 },
+    { propertyId: "p1", entryType: "management_fee", amount: -90 },
+    { propertyId: "p1", entryType: "advance_recovery", amount: -660 },
+  ],
+  propertyAddressById: { p1: "1 High St" },
+});
+assert.equal(upfrontMonth.net, 0);
+assert.equal(upfrontMonth.advance, 5000);
+assert.equal(upfrontMonth.repaid, -660);
+assert.equal(upfrontMonth.adjustments, 0);
+const upTax = summariseForTax([
+  { entryType: "rent_received", amount: 750 },
+  { entryType: "management_fee", amount: -90 },
+  { entryType: "work_order_cost", amount: -5000 },
+  { entryType: "agency_advance", amount: 5000 },
+  { entryType: "advance_recovery", amount: -660 },
+]);
+assert.equal(upTax.repairs, 5000);
+assert.equal(upTax.other, 0);
 
 console.log("refurb + document reading tests passed");

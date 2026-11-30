@@ -17,12 +17,104 @@ export interface RefurbProjectItem {
   budget: number | null;
   status: string;
   payFromFund: boolean;
+  upfront: Upfront | null;
+  advanced: number;
+  owed: number;
   targetDate: string | null;
-  decision: { action: string; at: string; via: string; by: string; note?: string | null } | null;
+  decision: { action: string; at: string; via: string; by: string; note?: string | null; upfront?: Upfront | null } | null;
   sentAt: string | null;
   quoted: number;
   spent: number;
   jobs: { ticketId: string; summary: string; status: string }[];
+}
+
+export interface Upfront {
+  recovery: "all" | "fixed";
+  amount: number | null;
+}
+
+/** Rough months to repay from rent; null when there's nothing to go on. */
+function repayMonths(amount: number, terms: Upfront, rentPcm: number): number | null {
+  const perMonth = terms.recovery === "fixed" ? Math.min(terms.amount ?? 0, rentPcm || Infinity) : rentPcm * 0.88;
+  if (!(amount > 0)) return 0;
+  return perMonth > 0 && Number.isFinite(perMonth) ? Math.ceil(amount / perMonth - 1e-9) : null;
+}
+
+function upfrontText(t: Upfront): string {
+  return t.recovery === "all"
+    ? "Agency pays the contractors up front, then keeps the rent due to the landlord until repaid"
+    : `Agency pays the contractors up front, then takes up to ${formatMoney(t.amount ?? 0)} from each rent payment until repaid`;
+}
+
+/** "Agency pays up front" choice, with the repayment terms the landlord will be asked to agree to. */
+function UpfrontFields({
+  value,
+  onChange,
+  budget,
+  rentPcm,
+  idPrefix,
+}: {
+  value: Upfront | null;
+  onChange: (v: Upfront | null) => void;
+  budget: number | null;
+  rentPcm: number;
+  idPrefix: string;
+}) {
+  const months = value && budget ? repayMonths(budget, value, rentPcm) : null;
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={Boolean(value)}
+          onChange={(e) => onChange(e.target.checked ? { recovery: "all", amount: null } : null)}
+        />
+        Agency pays the contractors up front, repaid from the landlord&apos;s rent
+      </label>
+      {value && (
+        <div className="grid gap-2 pl-6 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${idPrefix}_rec`}>Repaid from rent</Label>
+            <select
+              id={`${idPrefix}_rec`}
+              className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={value.recovery}
+              onChange={(e) => onChange({ recovery: e.target.value as Upfront["recovery"], amount: value.amount })}
+            >
+              <option value="all">All of it until repaid</option>
+              <option value="fixed">A set amount from each payment</option>
+            </select>
+          </div>
+          {value.recovery === "fixed" && (
+            <div>
+              <Label htmlFor={`${idPrefix}_amt`}>Amount £ per rent payment</Label>
+              <Input
+                id={`${idPrefix}_amt`}
+                type="number"
+                min={0}
+                step={1}
+                className="mt-1"
+                value={value.amount ?? ""}
+                onChange={(e) => onChange({ recovery: "fixed", amount: Number(e.target.value) || null })}
+              />
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Pay the contractors from your office account, not the client account. No interest or fees are added. The landlord sees these
+            terms when they approve, and nothing is paid up front until they do.
+            {months != null && budget ? ` At this rate the budget is repaid in about ${months} month${months === 1 ? "" : "s"}.` : ""}
+          </p>
+          {months != null && months > 12 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:col-span-2">
+              This would take over 12 months to repay. Interest-free credit repaid within 12 months in 12 or fewer payments is
+              normally exempt from consumer credit rules; longer may not be. Keep it under 12 months or check with your compliance
+              adviser first.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export interface FundInfo {
@@ -216,7 +308,17 @@ export function RefurbFundCard({ propertyId, fund }: { propertyId: string; fund:
   );
 }
 
-function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: RefurbProjectItem; fundBalance: number }) {
+function ProjectCard({
+  propertyId,
+  p,
+  fundBalance,
+  rentPcm,
+}: {
+  propertyId: string;
+  p: RefurbProjectItem;
+  fundBalance: number;
+  rentPcm: number;
+}) {
   const { call, busy, error } = useRefurbApi(propertyId);
   const [addingJob, setAddingJob] = useState(false);
   const [jobSummary, setJobSummary] = useState("");
@@ -224,6 +326,7 @@ function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: Re
   const [scope, setScope] = useState(p.scope ?? "");
   const [budget, setBudget] = useState(p.budget != null ? String(p.budget) : "");
   const [target, setTarget] = useState(p.targetDate ?? "");
+  const [upfront, setUpfront] = useState<Upfront | null>(p.upfront);
   const [recording, setRecording] = useState(false);
   const [note, setNote] = useState("");
   const status = STATUS[p.status] ?? { label: p.status, tone: "neutral" as const };
@@ -240,6 +343,7 @@ function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: Re
             {p.targetDate ? `Aim to finish by ${ukDate(p.targetDate)}` : "No finish date"}
             {p.payFromFund ? ` · Paid from the refurb fund first (${formatMoney(fundBalance)} in it)` : ""}
           </p>
+          {p.upfront && <p className="text-xs text-muted-foreground">{upfrontText(p.upfront)}. No interest or fees.</p>}
         </div>
         <StatusBadge status={status.label} tone={status.tone} />
       </div>
@@ -260,6 +364,18 @@ function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: Re
             <dd className="font-medium tabular-nums">{formatMoney(p.spent)}</dd>
           </div>
         </dl>
+        {p.advanced > 0 && (
+          <p className="rounded-md border bg-muted/40 px-3 py-2">
+            Agency paid up front {formatMoney(p.advanced)} · repaid {formatMoney(p.advanced - p.owed)} ·{" "}
+            <span className="font-medium">still owed {formatMoney(p.owed)}</span>
+            {p.owed > 0 && p.upfront
+              ? (() => {
+                  const m = repayMonths(p.owed, p.upfront, rentPcm);
+                  return m ? ` (about ${m} month${m === 1 ? "" : "s"} more from this home's rent)` : "";
+                })()
+              : ""}
+          </p>
+        )}
         {over && (
           <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
             Quotes and spend ({formatMoney(committed)}) are over the budget. Agree a new budget with the landlord.
@@ -312,9 +428,10 @@ function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: Re
               />
               Pay jobs from the refurb fund first
             </label>
+            <UpfrontFields value={upfront} onChange={setUpfront} budget={moneyOrNull(budget)} rentPcm={rentPcm} idPrefix={`up-${p.id}`} />
             {(p.status === "approved" || p.status === "awaiting_landlord") && (
               <p className="text-xs text-muted-foreground sm:col-span-2">
-                Changing the scope or budget means asking the landlord again.
+                Changing the scope, budget or up-front terms means asking the landlord again.
               </p>
             )}
             <div className="flex gap-2 sm:col-span-2">
@@ -328,6 +445,7 @@ function ProjectCard({ propertyId, p, fundBalance }: { propertyId: string; p: Re
                     scope: scope || null,
                     budget: moneyOrNull(budget),
                     target_date: target || null,
+                    upfront,
                   });
                   if (ok) setEditing(false);
                 }}
@@ -437,10 +555,13 @@ export function RefurbProjectsPanel({
   propertyId,
   projects,
   fund,
+  rentPcm = 0,
 }: {
   propertyId: string;
   projects: RefurbProjectItem[];
   fund: FundInfo;
+  /** This home's rent, for the rough repayment time. */
+  rentPcm?: number;
 }) {
   const { call, busy, error } = useRefurbApi(propertyId);
   const [adding, setAdding] = useState(false);
@@ -449,6 +570,7 @@ export function RefurbProjectsPanel({
   const [budget, setBudget] = useState("");
   const [target, setTarget] = useState("");
   const [fromFund, setFromFund] = useState(fund.balance > 0 || Boolean(fund.rule));
+  const [upfront, setUpfront] = useState<Upfront | null>(null);
   const [showClosed, setShowClosed] = useState(false);
   const open = projects.filter((p) => p.status !== "done" && p.status !== "cancelled");
   const closed = projects.filter((p) => p.status === "done" || p.status === "cancelled");
@@ -460,7 +582,7 @@ export function RefurbProjectsPanel({
       {open.length > 0 ? (
         <ul className="space-y-3">
           {open.map((p) => (
-            <ProjectCard key={p.id} propertyId={propertyId} p={p} fundBalance={fund.balance} />
+            <ProjectCard key={p.id} propertyId={propertyId} p={p} fundBalance={fund.balance} rentPcm={rentPcm} />
           ))}
         </ul>
       ) : (
@@ -496,6 +618,9 @@ export function RefurbProjectsPanel({
               Pay jobs from the refurb fund first ({formatMoney(fund.balance)} in it now)
             </label>
           )}
+          {fund.hasLandlord && (
+            <UpfrontFields value={upfront} onChange={setUpfront} budget={moneyOrNull(budget)} rentPcm={rentPcm} idPrefix="rp_new" />
+          )}
           {error && <p className="text-sm text-red-700 sm:col-span-2">{error}</p>}
           <div className="flex gap-2 sm:col-span-2">
             <Button
@@ -509,9 +634,11 @@ export function RefurbProjectsPanel({
                   budget: moneyOrNull(budget),
                   target_date: target || null,
                   pay_from_fund: fund.hasLandlord && fromFund,
+                  upfront: fund.hasLandlord ? upfront : null,
                 });
                 if (ok) {
                   setAdding(false);
+                  setUpfront(null);
                   setTitle("");
                   setScope("");
                   setBudget("");
@@ -540,7 +667,7 @@ export function RefurbProjectsPanel({
           {showClosed && (
             <ul className="mt-3 space-y-3">
               {closed.map((p) => (
-                <ProjectCard key={p.id} propertyId={propertyId} p={p} fundBalance={fund.balance} />
+                <ProjectCard key={p.id} propertyId={propertyId} p={p} fundBalance={fund.balance} rentPcm={rentPcm} />
               ))}
             </ul>
           )}

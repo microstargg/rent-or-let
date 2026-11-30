@@ -12,6 +12,14 @@ import { sendEmail } from "@/lib/email/send";
 import { renderRepairEmail } from "@/lib/email/repair-email-template";
 import { getAppUrl } from "@/lib/app-url";
 import {
+  ADVANCE,
+  ADVANCE_ENTRY_TYPES,
+  RECOVERY,
+  describeUpfront,
+  owedToAgencyFrom,
+  parseUpfrontTerms,
+  recoveryAmount,
+  type UpfrontTerms,
   FUND_ENTRY_TYPES,
   FUND_IN,
   FUND_OUT,
@@ -31,6 +39,8 @@ export interface LandlordDecision {
   via: "portal" | "staff";
   by: string;
   note?: string | null;
+  /** The up-front payment terms shown to the landlord when they agreed. */
+  upfront?: UpfrontTerms | null;
 }
 
 function money(n: number): string {
@@ -203,12 +213,29 @@ export async function coverJobFromFund(data: {
   if (!data.ticketRefurbProjectId) return 0;
   await ensureAgency();
   const [project] = await db
-    .select({ payFromFund: refurbProjects.payFromFund, title: refurbProjects.title })
+    .select({ payFromFund: refurbProjects.payFromFund, title: refurbProjects.title, status: refurbProjects.status, meta: refurbProjects.meta })
     .from(refurbProjects)
     .where(and(eq(refurbProjects.id, data.ticketRefurbProjectId), agencyEq(refurbProjects.agencyId)))
     .limit(1);
-  if (!project?.payFromFund) return 0;
-  const cover = fundCover(data.amount, await getFundBalance(data.propertyId));
+  if (!project) return 0;
+  const cover = project.payFromFund ? fundCover(data.amount, await getFundBalance(data.propertyId)) : 0;
+  // Agency pays the rest up front, but only once the landlord has agreed to these terms.
+  const upfront = parseUpfrontTerms(((project.meta ?? {}) as Record<string, unknown>).upfront);
+  const agreed = project.status === "approved" || project.status === "done";
+  const advance = upfront && agreed ? Math.round((data.amount - cover) * 100) / 100 : 0;
+  if (advance > 0) {
+    await insertLandlordLedgerEntry({
+      branchId: data.branchId,
+      landlordId: data.landlordId,
+      propertyId: data.propertyId,
+      entryType: ADVANCE,
+      amount: advance,
+      workOrderId: data.workOrderId,
+      memo: `Paid up front by the agency: ${data.summary}`.slice(0, 200),
+      meta: { refurb_project_id: data.ticketRefurbProjectId },
+      occurredAt: data.occurredAt,
+    });
+  }
   if (cover <= 0) return 0;
   await insertLandlordLedgerEntry({
     branchId: data.branchId,
@@ -233,6 +260,10 @@ export interface ProjectView {
   budget: number | null;
   status: RefurbStatus;
   payFromFund: boolean;
+  upfront: UpfrontTerms | null;
+  /** Paid up front by the agency for this project, and what's still owed back. */
+  advanced: number;
+  owed: number;
   targetDate: string | null;
   decision: LandlordDecision | null;
   sentAt: string | null;
@@ -268,6 +299,7 @@ export async function listProjectsForProperty(propertyId: string): Promise<Proje
     .leftJoin(workOrders, eq(workOrders.ticketId, tickets.id))
     .where(and(agencyEq(tickets.agencyId), inArray(tickets.refurbProjectId, ids)))
     .orderBy(asc(tickets.createdAt));
+  const advances = await advanceTotalsByProject(ids);
   return rows.map((r) => {
     const mine = jobRows.filter((j) => j.projectId === r.id);
     const tickets = new Map<string, { ticketId: string; summary: string; status: string }>();
@@ -281,6 +313,9 @@ export async function listProjectsForProperty(propertyId: string): Promise<Proje
       budget: r.budget != null ? Number(r.budget) : null,
       status: r.status as RefurbStatus,
       payFromFund: r.payFromFund,
+      upfront: parseUpfrontTerms(meta.upfront),
+      advanced: advances.get(r.id)?.advanced ?? 0,
+      owed: advances.get(r.id)?.owed ?? 0,
       targetDate: r.targetDate,
       decision: (r.landlordDecision as LandlordDecision | null) ?? null,
       sentAt: typeof meta.sent_at === "string" ? meta.sent_at : null,
@@ -306,7 +341,14 @@ async function getProject(id: string) {
 export async function createProject(
   actor: Actor | null,
   propertyId: string,
-  input: { title: string; scope?: string | null; budget?: number | null; targetDate?: string | null; payFromFund?: boolean }
+  input: {
+    title: string;
+    scope?: string | null;
+    budget?: number | null;
+    targetDate?: string | null;
+    payFromFund?: boolean;
+    upfront?: UpfrontTerms | null;
+  }
 ) {
   const p = await propertyRow(propertyId);
   if (!p) return null;
@@ -321,6 +363,7 @@ export async function createProject(
       budget: input.budget != null ? String(input.budget) : null,
       targetDate: input.targetDate ?? null,
       payFromFund: input.payFromFund ?? false,
+      meta: input.upfront ? { upfront: input.upfront } : {},
     })
     .returning();
   await logActivity(actor, {
@@ -342,12 +385,17 @@ export async function updateProject(
     budget: number | null;
     targetDate: string | null;
     payFromFund: boolean;
+    upfront: UpfrontTerms | null;
     status: RefurbStatus;
   }>
 ) {
   const row = await getProject(id);
   if (!row) return null;
+  const meta = (row.project.meta ?? {}) as Record<string, unknown>;
+  const changesTerms =
+    patch.upfront !== undefined && JSON.stringify(parseUpfrontTerms(meta.upfront)) !== JSON.stringify(patch.upfront);
   const changesScope =
+    changesTerms ||
     (patch.scope !== undefined && patch.scope !== row.project.scope) ||
     (patch.budget !== undefined && String(patch.budget ?? "") !== String(row.project.budget != null ? Number(row.project.budget) : ""));
   // A new scope or budget after the landlord said yes needs a fresh yes.
@@ -360,6 +408,7 @@ export async function updateProject(
       ...(patch.budget !== undefined && { budget: patch.budget != null ? String(patch.budget) : null }),
       ...(patch.targetDate !== undefined && { targetDate: patch.targetDate }),
       ...(patch.payFromFund !== undefined && { payFromFund: patch.payFromFund }),
+      ...(patch.upfront !== undefined && { meta: { ...meta, upfront: patch.upfront } }),
       ...(patch.status !== undefined && { status: patch.status, completedAt: patch.status === "done" ? new Date() : null }),
       ...(resetApproval && patch.status === undefined && { status: "planning", landlordDecision: null }),
       updatedAt: new Date(),
@@ -439,6 +488,7 @@ export async function sendProjectToLandlord(
   if (landlord.email) {
     const p = row.project;
     const fund = p.payFromFund ? await getFundBalance(p.propertyId) : 0;
+    const upfront = parseUpfrontTerms(meta.upfront);
     const agencyName = getTenant().name;
     const subject = `Please approve: ${p.title} at ${row.property.displayAddress}`;
     const details = [
@@ -446,6 +496,7 @@ export async function sendProjectToLandlord(
       ...(p.budget != null ? [{ label: "Budget", value: money(Number(p.budget)) }] : []),
       ...(p.targetDate ? [{ label: "Aim to finish by", value: new Date(`${p.targetDate}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) }] : []),
       ...(p.payFromFund ? [{ label: "Paid from", value: `Your refurb fund first (${money(fund)} held now), then your rent` }] : []),
+      ...(upfront ? [{ label: "Paying for it", value: describeUpfront(upfront) }] : []),
     ];
     const { html, text } = renderRepairEmail({
       agencyName,
@@ -489,6 +540,12 @@ export async function sendProjectToLandlord(
 }
 
 async function recordDecision(projectId: string, decision: LandlordDecision) {
+  // Keep the exact up-front terms the landlord said yes to, as the record of their agreement.
+  if (decision.action === "approved") {
+    const row = await getProject(projectId);
+    const terms = parseUpfrontTerms(((row?.project.meta ?? {}) as Record<string, unknown>).upfront);
+    if (terms) decision = { ...decision, upfront: terms };
+  }
   await db
     .update(refurbProjects)
     .set({ status: decision.action, landlordDecision: decision, updatedAt: new Date() })
@@ -545,6 +602,7 @@ export async function listProjectsAwaitingLandlord(landlordId: string) {
     targetDate: p.targetDate,
     payFromFund: p.payFromFund,
     fundBalance: balances.get(p.propertyId) ?? 0,
+    upfront: parseUpfrontTerms(((p.meta ?? {}) as Record<string, unknown>).upfront),
     address,
   }));
 }
@@ -622,4 +680,110 @@ export async function refurbCoversQuote(ticketId: string, workOrderId: string, e
     .where(and(agencyEq(workOrders.agencyId), eq(tickets.refurbProjectId, t.projectId), sql`${workOrders.id} <> ${workOrderId}`));
   const { quoted, spent } = projectSpend(others);
   return quoted + spent + estimate <= Number(project.budget) + 0.005;
+}
+
+
+// ---------- Agency pays up front ----------
+
+async function advanceTotalsByProject(projectIds: string[]): Promise<Map<string, { advanced: number; owed: number }>> {
+  const out = new Map<string, { advanced: number; owed: number }>();
+  if (!projectIds.length) return out;
+  await ensureAgency();
+  const rows = await db
+    .select({
+      projectId: sql<string>`${landlordLedgerEntries.meta}->>'refurb_project_id'`,
+      advanced: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} = ${ADVANCE}), 0)`,
+      owed: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}), 0)`,
+    })
+    .from(landlordLedgerEntries)
+    .where(
+      and(
+        agencyEq(landlordLedgerEntries.agencyId),
+        inArray(landlordLedgerEntries.entryType, [...ADVANCE_ENTRY_TYPES]),
+        inArray(sql<string>`${landlordLedgerEntries.meta}->>'refurb_project_id'`, projectIds)
+      )
+    )
+    .groupBy(sql`1`);
+  for (const r of rows) {
+    out.set(r.projectId, { advanced: Math.round(Number(r.advanced) * 100) / 100, owed: Math.round(Number(r.owed) * 100) / 100 });
+  }
+  return out;
+}
+
+/** What a landlord still owes the agency for work it paid up front, optionally as at a date. */
+export async function getOwedToAgency(landlordId: string, asOf?: Date): Promise<number> {
+  await ensureAgency();
+  const filters = [
+    agencyEq(landlordLedgerEntries.agencyId),
+    eq(landlordLedgerEntries.landlordId, landlordId),
+    inArray(landlordLedgerEntries.entryType, [...ADVANCE_ENTRY_TYPES]),
+  ];
+  if (asOf) filters.push(sql`${landlordLedgerEntries.occurredAt} <= ${asOf.toISOString()}`);
+  const rows = await db
+    .select({ entryType: landlordLedgerEntries.entryType, amount: landlordLedgerEntries.amount })
+    .from(landlordLedgerEntries)
+    .where(and(...filters));
+  return owedToAgencyFrom(rows);
+}
+
+/**
+ * After rent is posted (and fees and the refurb fund taken), repay what the
+ * agency paid up front, oldest project first, on each project's agreed terms.
+ * Repayment only: nothing is ever added for interest or fees.
+ */
+export async function recoverAgencyAdvances(data: {
+  branchId: string;
+  landlordId: string;
+  tenancyId?: string | null;
+  available: number;
+  paymentId?: string | null;
+  occurredAt?: Date;
+}): Promise<number> {
+  if (!(data.available > 0)) return 0;
+  await ensureAgency();
+  const owedRows = await db
+    .select({
+      projectId: sql<string>`${landlordLedgerEntries.meta}->>'refurb_project_id'`,
+      owed: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}), 0)`,
+    })
+    .from(landlordLedgerEntries)
+    .where(
+      and(
+        agencyEq(landlordLedgerEntries.agencyId),
+        eq(landlordLedgerEntries.landlordId, data.landlordId),
+        inArray(landlordLedgerEntries.entryType, [...ADVANCE_ENTRY_TYPES])
+      )
+    )
+    .groupBy(sql`1`);
+  const owing = owedRows.filter((r) => r.projectId && Number(r.owed) > 0.004);
+  if (!owing.length) return 0;
+  const projects = await db
+    .select({ id: refurbProjects.id, propertyId: refurbProjects.propertyId, title: refurbProjects.title, meta: refurbProjects.meta, createdAt: refurbProjects.createdAt })
+    .from(refurbProjects)
+    .where(and(agencyEq(refurbProjects.agencyId), inArray(refurbProjects.id, owing.map((r) => r.projectId))))
+    .orderBy(asc(refurbProjects.createdAt));
+  let left = data.available;
+  let total = 0;
+  for (const p of projects) {
+    if (left <= 0) break;
+    const terms = parseUpfrontTerms(((p.meta ?? {}) as Record<string, unknown>).upfront) ?? { recovery: "all" as const, amount: null };
+    const owed = Number(owing.find((r) => r.projectId === p.id)?.owed ?? 0);
+    const take = recoveryAmount(terms, left, owed);
+    if (take <= 0) continue;
+    await insertLandlordLedgerEntry({
+      branchId: data.branchId,
+      landlordId: data.landlordId,
+      propertyId: p.propertyId,
+      tenancyId: data.tenancyId,
+      entryType: RECOVERY,
+      amount: -take,
+      paymentId: data.paymentId,
+      memo: `Repaid to agency from rent: ${p.title}`.slice(0, 200),
+      meta: { refurb_project_id: p.id },
+      occurredAt: data.occurredAt,
+    });
+    left = Math.round((left - take) * 100) / 100;
+    total = Math.round((total + take) * 100) / 100;
+  }
+  return total;
 }

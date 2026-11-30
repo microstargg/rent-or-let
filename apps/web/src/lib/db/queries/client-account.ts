@@ -27,6 +27,7 @@ function money(v: unknown): number {
  * + money in not yet allocated (open unmatched bank receipts)
  * + management fees + works charged to landlords   (agency money until moved out)
  * − contractor payments seen in the bank
+ * − work the agency paid up front from its own account, not yet repaid from rent
  * − other payments out marked as expected (fee transfers, bank charges…)
  * + payouts recorded but not yet in the bank      (timing)
  */
@@ -39,6 +40,8 @@ export async function getClientAccountCheck(branchId: string, period: MonthPerio
       landlords: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}), 0)`,
       fees: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} = 'management_fee'), 0)`,
       works: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} = 'work_order_cost'), 0)`,
+      // Up-front work paid from the agency's own account and not yet repaid: not in the client account.
+      advances: sql<string>`coalesce(sum(${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} in ('agency_advance', 'advance_recovery')), 0)`,
       funds: sql<string>`coalesce(sum(-${landlordLedgerEntries.amount}) filter (where ${landlordLedgerEntries.entryType} in ('refurb_fund_in', 'refurb_fund_out')), 0)`,
     })
     .from(landlordLedgerEntries)
@@ -115,6 +118,7 @@ export async function getClientAccountCheck(branchId: string, period: MonthPerio
     { label: "Management fees taken", amount: money(ledger?.fees) },
     { label: "Works charged to landlords", amount: money(ledger?.works) },
     { label: "Less: paid to contractors", amount: -money(out?.contractors) },
+    { label: "Less: work the agency paid up front, not yet repaid", amount: -money(ledger?.advances) },
     { label: "Less: other payments out marked as expected", amount: -money(out?.other) },
     { label: "Payouts recorded but not yet in the bank", amount: money(inTransit?.total) },
   ];

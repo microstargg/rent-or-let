@@ -15,11 +15,15 @@ import {
   setFundRule,
   updateProject,
 } from "@/lib/refurb/projects";
-import { parseFundRule } from "@/lib/refurb/fund-rules";
+import { parseFundRule, parseUpfrontTerms } from "@/lib/refurb/fund-rules";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.number().min(0).max(1_000_000);
 const projectId = z.string().uuid();
+const upfront = z
+  .object({ recovery: z.enum(["all", "fixed"]), amount: money.nullable().optional() })
+  .nullable()
+  .optional();
 
 const schema = z.discriminatedUnion("action", [
   z.object({
@@ -29,6 +33,7 @@ const schema = z.discriminatedUnion("action", [
     budget: money.nullable().optional(),
     target_date: isoDate.nullable().optional(),
     pay_from_fund: z.boolean().optional(),
+    upfront,
   }),
   z.object({
     action: z.literal("update"),
@@ -38,6 +43,7 @@ const schema = z.discriminatedUnion("action", [
     budget: money.nullable().optional(),
     target_date: isoDate.nullable().optional(),
     pay_from_fund: z.boolean().optional(),
+    upfront,
     status: z.enum(["planning", "done", "cancelled"]).optional(),
   }),
   z.object({ action: z.literal("delete"), project_id: projectId }),
@@ -90,7 +96,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   switch (body.action) {
     case "create": {
-      if (body.pay_from_fund && !property.landlord_id) {
+      if (body.upfront && !parseUpfrontTerms(body.upfront)) {
+        return NextResponse.json({ error: "Enter how much to take from each rent payment." }, { status: 400 });
+      }
+      if ((body.pay_from_fund || body.upfront) && !property.landlord_id) {
         return NextResponse.json({ error: "This home has no landlord, so it has no fund." }, { status: 400 });
       }
       const row = await createProject(actor, id, {
@@ -99,6 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         budget: body.budget ?? null,
         targetDate: body.target_date ?? null,
         payFromFund: body.pay_from_fund ?? false,
+        upfront: parseUpfrontTerms(body.upfront),
       });
       return NextResponse.json(row, { status: 201 });
     }
@@ -109,6 +119,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         ...(body.budget !== undefined && { budget: body.budget }),
         ...(body.target_date !== undefined && { targetDate: body.target_date }),
         ...(body.pay_from_fund !== undefined && { payFromFund: body.pay_from_fund }),
+        ...(body.upfront !== undefined && { upfront: parseUpfrontTerms(body.upfront) }),
         ...(body.status !== undefined && { status: body.status }),
       });
       return NextResponse.json(r ?? {});

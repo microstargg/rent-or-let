@@ -523,6 +523,7 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
           propertyId={id}
           projects={refurbs}
           fund={{ ...fund, ruleText: describeFundRule(fund.rule) }}
+          rentPcm={Number(current?.rentAmount ?? property.price_pcm) || 0}
         />
       </AdminSection>
       <AdminSection
