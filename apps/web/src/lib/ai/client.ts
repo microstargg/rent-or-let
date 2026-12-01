@@ -30,12 +30,24 @@ function gatewayConfigured(): boolean {
   return Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
 }
 
+/**
+ * Master switch. AI stays off unless AI_FEATURES_ENABLED=true: during the free PMS
+ * trial there's no paid AI plan, and free tiers can't be used with client data.
+ */
+export function aiFeaturesEnabled(): boolean {
+  return process.env.AI_FEATURES_ENABLED?.trim() === "true";
+}
+
 export function isAiConfigured(): boolean {
+  if (!aiFeaturesEnabled()) return false;
   if (inDemoAgency() && !demoAiEnabled()) return false;
   return Boolean(googleApiKey() || gatewayConfigured());
 }
 
+export const AI_TRIAL_MESSAGE = "AI features are switched off during the trial.";
+
 export function aiUnavailableMessage(): string {
+  if (!aiFeaturesEnabled()) return AI_TRIAL_MESSAGE;
   if (inDemoAgency()) return "AI assist is switched off in the demo.";
   return "AI is not configured. Deploy on Vercel to use AI Gateway, set AI_GATEWAY_API_KEY, or add a paid Gemini API key as GOOGLE_GENERATIVE_AI_API_KEY.";
 }

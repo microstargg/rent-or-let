@@ -45,6 +45,16 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             body: "Landlords now just sign in or create an account from their invite email, using the address you sent it to, and they're taken straight to their portal. Their account is only linked if the email matches.",
           },
           {
+            title: "Team invites arrive by email link",
+            body: "When you add someone to the team they get an email with a one-time link that works for 7 days. They sign in or create an account with that email address to join. If the email doesn't arrive, Settings shows the link so you can send it yourself.",
+            where: "Settings > Team",
+            href: "/settings?section=team",
+          },
+          {
+            title: "AI features are off during the trial",
+            body: "Reading certificates, invoices and PDF bank statements with AI, and AI drafting, are switched off while you're on the trial. Upload bank statements as CSV files from your online banking instead.",
+          },
+          {
             title: "Only admins can add admins",
             body: "Staff can still invite colleagues, but only an admin can invite someone as an admin.",
             where: "Settings > Team",

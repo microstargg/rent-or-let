@@ -73,6 +73,9 @@ export const staffInvites = pgTable(
     email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     role: text("role").notNull().default("staff"),
+    /** One-time link token emailed to the invitee (drizzle/0027). */
+    token: text("token"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("staff_invites_agency_email").on(table.agencyId, table.email)]

@@ -27,6 +27,14 @@ export default async function AcceptInviteCompletePage({
     return <p className="p-8 text-muted-foreground">Invite expired or invalid.</p>;
   }
 
+  if (invite.email.trim().toLowerCase() !== userEmail.trim().toLowerCase()) {
+    return (
+      <p className="p-8 text-muted-foreground">
+        This invite was sent to a different email address. Sign in with the address the invite was sent to.
+      </p>
+    );
+  }
+
   const existing = await getRenterProfileByUserId(userId);
   if (!existing) {
     await createRenterProfile({

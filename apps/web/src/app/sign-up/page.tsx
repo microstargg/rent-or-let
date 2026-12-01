@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { signUpWithEmail } from "./actions";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { AuthDivider } from "@/components/auth/auth-divider";
@@ -10,26 +11,30 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export default function SignUpPage() {
+function SignUpForm() {
   const [state, formAction, isPending] = useActionState(signUpWithEmail, null);
+  const params = useSearchParams();
+  const next = params.get("next") ?? "";
+  const invitedEmail = params.get("email") ?? "";
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Create staff account</CardTitle>
+          <CardTitle>Create account</CardTitle>
         </CardHeader>
         <CardContent>
-          <GoogleSignInButton label="Sign up with Google" />
+          <GoogleSignInButton label="Sign up with Google" next={next || undefined} />
           <AuthDivider />
           <form action={formAction} className="space-y-4">
+            <input type="hidden" name="next" value={next} />
             <div>
               <Label htmlFor="name">Full name</Label>
               <Input id="name" name="name" required />
             </div>
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" required />
+              <Input id="email" name="email" type="email" required defaultValue={invitedEmail} />
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
@@ -42,12 +47,20 @@ export default function SignUpPage() {
           </form>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login" className="text-primary underline">
+            <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="text-primary underline">
               Sign in
             </Link>
           </p>
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense>
+      <SignUpForm />
+    </Suspense>
   );
 }
