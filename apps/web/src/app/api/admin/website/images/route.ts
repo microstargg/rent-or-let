@@ -3,6 +3,7 @@ import { put } from "@vercel/blob";
 import { randomUUID } from "crypto";
 import { bindRequestAgency } from "@/lib/agency";
 import { requireWebsiteEditor } from "@/lib/website/guard";
+import { sniffDocumentType } from "@/lib/storage/private-files";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -22,13 +23,16 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose a photo" }, { status: 400 });
-  const ext = TYPES[file.type];
-  if (!ext) return NextResponse.json({ error: "Use a JPG, PNG or WebP photo" }, { status: 400 });
   if (file.size > MAX_BYTES) return NextResponse.json({ error: "Photos must be under 4 MB" }, { status: 400 });
+  // Check the real bytes, not the browser's label: public files must never be HTML or SVG.
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sniffed = sniffDocumentType(bytes);
+  const ext = sniffed ? TYPES[sniffed] : undefined;
+  if (!sniffed || !ext) return NextResponse.json({ error: "Use a JPG, PNG or WebP photo" }, { status: 400 });
 
-  const blob = await put(`website/${agency.slug}/${randomUUID()}.${ext}`, file, {
+  const blob = await put(`website/${agency.slug}/${randomUUID()}.${ext}`, Buffer.from(bytes), {
     access: "public",
-    contentType: file.type,
+    contentType: sniffed,
   });
   return NextResponse.json({ url: blob.url });
 }

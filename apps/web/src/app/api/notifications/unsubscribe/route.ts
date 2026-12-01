@@ -26,21 +26,40 @@ async function unsubscribe(token: string | null): Promise<boolean> {
   return true;
 }
 
-/** Link in the email footer. */
+function escapeAttr(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+/**
+ * Link in the email footer. Opening it only asks: email security scanners open
+ * links on their own, so the change happens on the button press (a POST).
+ */
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
-  if (!(await unsubscribe(token))) {
+  const data = token ? readUnsubscribeToken(token) : null;
+  if (!token || !data || data.staffId.startsWith("enquiry:")) {
     return page("Link not recognised", "This unsubscribe link is not valid. You can change your emails in Settings, Notifications.", 400);
   }
   return page(
-    "You're unsubscribed",
-    "You won't get the morning email or instant emails any more. Notifications still appear in the bell inside Let Flow, and you can switch emails back on in Settings, Notifications."
+    "Stop Let Flow emails?",
+    `You'll stop getting the morning email and instant emails. Notifications still appear in the bell inside Let Flow.</p>
+<form method="post" action="?token=${escapeAttr(encodeURIComponent(token))}" style="margin-top:20px;"><input type="hidden" name="confirm" value="1">
+<button type="submit" style="background:#111827;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;cursor:pointer;">Unsubscribe</button></form><p style="display:none">`
   );
 }
 
-/** One-click unsubscribe from mail clients (RFC 8058). */
+/** The button above, or one-click unsubscribe from mail clients (RFC 8058). */
 export async function POST(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
   const ok = await unsubscribe(token);
+  const form = await request.formData().catch(() => null);
+  if (form?.get("confirm") === "1") {
+    return ok
+      ? page(
+          "You're unsubscribed",
+          "You won't get the morning email or instant emails any more. Notifications still appear in the bell inside Let Flow, and you can switch emails back on in Settings, Notifications."
+        )
+      : page("Link not recognised", "This unsubscribe link is not valid. You can change your emails in Settings, Notifications.", 400);
+  }
   return new Response(null, { status: ok ? 200 : 400 });
 }

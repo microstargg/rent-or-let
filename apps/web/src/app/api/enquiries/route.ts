@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { insertEnquiry } from "@/lib/db/queries";
@@ -13,6 +14,7 @@ const enquirySchema = z.object({
 
 export async function POST(request: Request) {
   bindAgencyFromRequest(request);
+  if (await isRateLimited(request, "enquiry")) return tooManyRequests();
   try {
     const body = await request.json();
     const data = enquirySchema.parse(body);
