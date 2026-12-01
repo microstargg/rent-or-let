@@ -42,7 +42,12 @@ export async function POST(request: Request) {
     }
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(pathname, Buffer.from(bytes), { access: "public", contentType: sniffed });
+      const blob = await put(pathname, Buffer.from(bytes), {
+        access: "public",
+        contentType: sniffed,
+        // Always the public store, never the private one.
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
       publicUrl = blob.url;
     } else {
       // Local dev fallback: store in public/uploads

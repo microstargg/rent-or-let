@@ -1185,7 +1185,7 @@ export const agreementSignatures = pgTable(
 
 /**
  * Files that must never sit at a public URL (ID, Right to Rent evidence, signed
- * agreements). Stored in a private Vercel Blob store when PRIVATE_BLOB_READ_WRITE_TOKEN
+ * agreements). Stored in a private Vercel Blob store when PRIVATE_BLOB_STORE_ID or PRIVATE_BLOB_READ_WRITE_TOKEN
  * is set, otherwise here as base64. See lib/storage/private-files.ts.
  */
 export const privateFiles = pgTable("private_files", {
