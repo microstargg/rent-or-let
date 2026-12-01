@@ -22,7 +22,7 @@ function ChangeRow({ c, tone }: { c: ConditionChange; tone: "worse" | "better" |
         <p className="font-medium">
           {c.room}: {c.element}
         </p>
-        <p className={tone === "worse" ? "text-sm font-medium text-red-700 dark:text-red-400" : "text-sm text-muted-foreground"}>
+        <p className={tone === "worse" ? "text-sm font-medium text-red-700" : "text-sm text-muted-foreground"}>
           {conditionLabel(c.before)} → {conditionLabel(c.after)}
         </p>
       </div>

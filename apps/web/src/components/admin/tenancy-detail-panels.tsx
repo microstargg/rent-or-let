@@ -347,7 +347,7 @@ export function TenancyAgreementPanel({
                 <span>
                   {s.name} <span className="text-xs text-muted-foreground">{s.role}</span>
                 </span>
-                <span className={s.signedAt ? "text-emerald-600" : "text-muted-foreground"}>
+                <span className={s.signedAt ? "text-emerald-700" : "text-muted-foreground"}>
                   {s.signedAt
                     ? `Signed ${ukDate(s.signedAt)}${s.verifiedBy === "email_code" ? ", email code confirmed" : s.verifiedBy === "link_only" ? ", link only" : ""}`
                     : s.hasEmail
@@ -667,7 +667,7 @@ export function TenancyNoticesPanel({
             />
           </div>
           {warnings && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               {warnings.map((w) => (
                 <p key={w}>{w}</p>
               ))}

@@ -141,7 +141,7 @@ export function BulkMessageDialog({
 
         {result ? (
           <div className="space-y-3">
-            <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">{result}</p>
+            <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{result}</p>
             <Button type="button" onClick={() => setOpen(false)}>
               Done
             </Button>
@@ -242,7 +242,7 @@ export function BulkMessageDialog({
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
             {confirming ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
                 <span className="flex-1">Send to {count?.count ?? 0} people now? This can&apos;t be undone.</span>
                 <Button type="button" size="sm" onClick={send} disabled={busy}>
                   {busy ? "Sending…" : "Yes, send"}

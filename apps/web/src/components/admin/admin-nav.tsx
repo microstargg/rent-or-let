@@ -30,7 +30,6 @@ const navSections: SidebarNavSection[] = [
   {
     items: [
       { href: "/", label: "Dashboard", icon: LayoutDashboard, match: "exact" },
-      { href: "/reports", label: "Reports", icon: BarChart3 },
     ],
   },
   {
@@ -81,7 +80,10 @@ const navSections: SidebarNavSection[] = [
   },
   {
     label: "System",
-    items: [{ href: "/settings", label: "Settings", icon: Settings }],
+    items: [
+      { href: "/reports", label: "Reports", icon: BarChart3 },
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
   },
 ];
 

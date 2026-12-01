@@ -57,10 +57,10 @@ export function MoveOutChecklist({
                   aria-label={s.done ? `Untick ${s.label}` : `Tick ${s.label}`}
                   className="mt-0.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  {s.done ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
+                  {s.done ? <CheckCircle2 className="h-5 w-5 text-emerald-700" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
                 </button>
               ) : s.done ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-label="Done" />
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-label="Done" />
               ) : (
                 <Circle className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-label="Not done" />
               )}

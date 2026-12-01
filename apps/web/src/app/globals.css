@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The app has no dark theme. Without this, `dark:` classes follow the OS
+   setting and put dark-mode colours on light cards (unreadable text). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

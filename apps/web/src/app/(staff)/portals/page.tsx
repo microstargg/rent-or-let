@@ -43,13 +43,13 @@ export default async function AdminPortalsPage() {
           <CardContent className="space-y-1 text-sm">
             <p>
               Login details:{" "}
-              <span className={rightmoveConfigured ? "text-green-600" : "text-amber-600"}>
+              <span className={rightmoveConfigured ? "text-green-700" : "text-amber-700"}>
                 {rightmoveConfigured ? "Received" : "Not received yet"}
               </span>
             </p>
             <p>
               Sync:{" "}
-              <span className={branch?.rightmoveSyncEnabled ? "text-green-600" : "text-muted-foreground"}>
+              <span className={branch?.rightmoveSyncEnabled ? "text-green-700" : "text-muted-foreground"}>
                 {branch?.rightmoveSyncEnabled ? "On" : "Off"}
               </span>
             </p>
@@ -72,13 +72,13 @@ export default async function AdminPortalsPage() {
           <CardContent className="space-y-1 text-sm">
             <p>
               Login details:{" "}
-              <span className={otmConfigured ? "text-green-600" : "text-amber-600"}>
+              <span className={otmConfigured ? "text-green-700" : "text-amber-700"}>
                 {otmConfigured ? "Received" : "Not received yet"}
               </span>
             </p>
             <p>
               Sync:{" "}
-              <span className={branch?.otmSyncEnabled ? "text-green-600" : "text-muted-foreground"}>
+              <span className={branch?.otmSyncEnabled ? "text-green-700" : "text-muted-foreground"}>
                 {branch?.otmSyncEnabled ? "On" : "Off"}
               </span>
             </p>
@@ -153,7 +153,7 @@ export default async function AdminPortalsPage() {
                 <span
                   className={
                     log.status === "success"
-                      ? "text-green-600"
+                      ? "text-green-700"
                       : log.status === "failed"
                         ? "text-red-600"
                         : ""

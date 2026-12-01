@@ -70,7 +70,7 @@ export default function NewPortalTicketPage() {
                 onClick={() => choose(p)}
                 className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3 text-left font-medium hover:border-primary hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
-                {p.emergency && <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />}
+                {p.emergency && <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden />}
                 {p.label}
               </button>
             ))}
@@ -82,7 +82,7 @@ export default function NewPortalTicketPage() {
         <div className="mt-6 space-y-5">
           <p className="text-lg font-semibold">{problem.label}</p>
           {problem.emergency && (
-            <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:bg-red-950/30 dark:text-red-100">
+            <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
               <p className="font-semibold">Safety first</p>
               <p className="mt-1">{problem.emergency.message}</p>
               {problem.emergency.phone && (
@@ -126,7 +126,7 @@ export default function NewPortalTicketPage() {
 
       {step === "fixed" && (
         <div className="mt-6 rounded-lg border bg-card p-6">
-          <CheckCircle2 className="h-6 w-6 text-emerald-600" aria-hidden />
+          <CheckCircle2 className="h-6 w-6 text-emerald-700" aria-hidden />
           <p className="mt-2 font-semibold">Great, glad that sorted it.</p>
           <p className="mt-1 text-sm text-muted-foreground">If the problem comes back, you can report it at any time.</p>
           <div className="mt-4 flex gap-2">

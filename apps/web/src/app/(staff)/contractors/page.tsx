@@ -13,9 +13,9 @@ import { formatDay, humanize } from "@/lib/utils";
 import { contractorChecks, parseAccreditations, type CheckLine } from "@/lib/maintenance/contractor-checks";
 
 const CHECK_STYLE: Record<CheckLine["state"], string> = {
-  ok: "text-emerald-700 dark:text-emerald-400",
-  expiring: "text-amber-700 dark:text-amber-400",
-  expired: "text-red-700 dark:text-red-400",
+  ok: "text-emerald-700",
+  expiring: "text-amber-700",
+  expired: "text-red-700",
   missing: "text-muted-foreground",
 };
 

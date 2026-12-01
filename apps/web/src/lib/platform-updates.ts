@@ -32,6 +32,31 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-01b",
+    date: "2026-12-01",
+    title: "Easier to read colours, and Reports has moved",
+    summary: "Coloured rows and warnings are now easier to read, and Reports sits lower down the side menu.",
+    sections: [
+      {
+        heading: "Tidy ups",
+        items: [
+          {
+            title: "Clearer warning colours",
+            body: "The Overdue row on the dashboard, and other coloured warnings, ticks and notes across the app, now use stronger text colours so they are easy to read, including on computers set to dark mode.",
+            where: "Dashboard > Rent due today",
+            href: "/",
+          },
+          {
+            title: "Reports has moved",
+            body: "Reports is now near the bottom of the side menu, just above Settings, so the things you use every day are at the top.",
+            where: "Side menu > Reports",
+            href: "/reports",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01",
     date: "2026-12-01",
     title: "Refurb projects, paying up front and quicker paperwork",
