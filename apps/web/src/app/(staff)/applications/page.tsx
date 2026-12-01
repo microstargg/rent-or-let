@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { listTenantApplications, listAllProperties } from "@/lib/db/queries";
 import { ApplicationStatusSelect } from "@/components/admin/application-status-select";
@@ -69,6 +70,7 @@ function nextStep(app: { status: string; referencingStatus: string | null; prope
 }
 
 export default async function AdminApplicationsPage() {
+  await requireStaffPage();
   const [rows, properties] = await Promise.all([listTenantApplications(), listAllProperties()]);
   const rentByProperty = new Map(properties.map((p) => [p.id, Number(p.pricePcm)]));
 

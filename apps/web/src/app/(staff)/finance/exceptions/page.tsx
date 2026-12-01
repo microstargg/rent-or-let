@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import {
   listPaymentExceptions,
   getDefaultBranch,
@@ -18,11 +19,13 @@ import {
   StatPill,
 } from "@/components/admin/admin-page";
 import { StatementCsvImport } from "@/components/admin/statement-csv-import";
+import { isAiConfigured } from "@/lib/ai/client";
 import { formatDay, formatMoney } from "@/lib/utils";
 import { BankMismatchActions, TickNotInBankActions } from "@/components/admin/bank-check-actions";
 import { BANK_MISMATCH, listTicksNotInBank, listUnmatchedBankCredits } from "@/lib/db/queries/bank-check";
 
 export default async function AdminExceptionsPage() {
+  await requireStaffPage();
   const branch = await getDefaultBranch();
   const rows = branch ? await listPaymentExceptions(branch.id) : [];
   const [openInvoices, tenancyRows] = branch
@@ -191,7 +194,7 @@ export default async function AdminExceptionsPage() {
       <details className="mt-6 rounded-xl border bg-card">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Upload a bank statement</summary>
         <div className="border-t p-4">
-          <StatementCsvImport />
+          <StatementCsvImport pdfAllowed={isAiConfigured()} />
         </div>
       </details>
     </div>

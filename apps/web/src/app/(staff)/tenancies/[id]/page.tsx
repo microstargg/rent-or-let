@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBranchWithSettings, getDefaultBranch, listRenters } from "@/lib/db/queries";
@@ -60,6 +61,7 @@ export default async function TenancyDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string; serve?: string }>;
 }) {
+  await requireStaffPage();
   const { id } = await params;
   const { tab, serve } = await searchParams;
   const detail = await getTenancyDetail(id);

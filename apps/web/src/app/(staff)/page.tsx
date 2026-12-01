@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { DASHBOARD_LIST_LIMIT, loadDashboard } from "@/lib/dashboard";
 import { getRentCheck } from "@/lib/db/queries/rent-check";
 import { londonToday } from "@/lib/finance/rent-schedule";
@@ -133,6 +133,7 @@ function ActionList({
 }
 
 export default async function AdminDashboardPage() {
+  await requireStaffPage();
   const now = new Date();
   const [branch, session, staff] = await Promise.all([
     getDefaultBranch(),

@@ -1,4 +1,5 @@
-import { eq, and, or, gte, lte, ilike, desc, asc, sql, count } from "drizzle-orm";
+import { randomBytes } from "crypto";
+import { eq, and, or, gt, gte, lte, ilike, desc, asc, sql, count } from "drizzle-orm";
 import { db } from "./index";
 import { agencyEq, currentAgencyId, ensureAgency } from "./agency-scope";
 import {
@@ -441,14 +442,27 @@ export async function countPropertyImages(propertyId: string) {
   return result?.value ?? 0;
 }
 
+/** Only images on this agency's properties (property_images has no agency_id of its own). */
 export async function getPropertyImage(imageId: string) {
   await ensureAgency();
   const [row] = await db
-    .select()
+    .select({ image: propertyImages })
     .from(propertyImages)
-    .where(eq(propertyImages.id, imageId))
+    .innerJoin(properties, eq(propertyImages.propertyId, properties.id))
+    .where(and(eq(propertyImages.id, imageId), agencyEq(properties.agencyId)))
     .limit(1);
-  return row ?? null;
+  return row?.image ?? null;
+}
+
+export async function propertyBelongsToAgency(propertyId: string): Promise<boolean> {
+  await ensureAgency();
+  if (!/^[0-9a-f-]{36}$/i.test(propertyId)) return false;
+  const [row] = await db
+    .select({ id: properties.id })
+    .from(properties)
+    .where(and(eq(properties.id, propertyId), agencyEq(properties.agencyId)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function deletePropertyImage(imageId: string) {
@@ -496,6 +510,7 @@ export async function setPropertyImagePrimary(imageId: string) {
 
 export async function reorderPropertyImages(propertyId: string, imageIds: string[]) {
   await ensureAgency();
+  if (!(await propertyBelongsToAgency(propertyId))) return;
   for (let i = 0; i < imageIds.length; i++) {
     await db
       .update(propertyImages)
@@ -775,28 +790,6 @@ function normalizeStaffEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-async function findAuthUserIdByEmail(email: string): Promise<string | null> {
-  const normalised = normalizeStaffEmail(email);
-  const [staff] = await db
-    .select({ id: staffProfiles.id })
-    .from(staffProfiles)
-    .where(sql`lower(${staffProfiles.email}) = ${normalised}`)
-    .limit(1);
-  if (staff) return staff.id;
-  const [renter] = await db
-    .select({ id: renterProfiles.id })
-    .from(renterProfiles)
-    .where(sql`lower(${renterProfiles.email}) = ${normalised}`)
-    .limit(1);
-  if (renter) return renter.id;
-  const [landlord] = await db
-    .select({ id: landlordProfiles.id })
-    .from(landlordProfiles)
-    .where(sql`lower(${landlordProfiles.email}) = ${normalised}`)
-    .limit(1);
-  return landlord?.id ?? null;
-}
-
 export async function listStaffProfiles() {
   await ensureAgency();
   await ensureAgencyMembershipSchema();
@@ -810,8 +803,17 @@ export async function listStaffProfiles() {
 export async function listStaffInvites() {
   await ensureAgency();
   await ensureAgencyMembershipSchema();
+  // Never the token: the list goes to the browser.
   return db
-    .select()
+    .select({
+      id: staffInvites.id,
+      agencyId: staffInvites.agencyId,
+      email: staffInvites.email,
+      fullName: staffInvites.fullName,
+      role: staffInvites.role,
+      expiresAt: staffInvites.expiresAt,
+      createdAt: staffInvites.createdAt,
+    })
     .from(staffInvites)
     .where(agencyEq(staffInvites.agencyId))
     .orderBy(desc(staffInvites.createdAt));
@@ -842,54 +844,19 @@ export async function addStaffMember(data: {
   )[0];
   if (existing) return { status: "already_staff" as const, staff: existing };
 
-  const userId = await findAuthUserIdByEmail(email);
-  if (userId) {
-    const [staff] = await db
-      .insert(staffProfiles)
-      .values({
-        id: userId,
-        agencyId: currentAgencyId(),
-        email,
-        fullName,
-        role,
-      })
-      .onConflictDoNothing()
-      .returning();
-    const row =
-      staff ??
-      (
-        await db
-          .select()
-          .from(staffProfiles)
-          .where(and(eq(staffProfiles.id, userId), agencyEq(staffProfiles.agencyId)))
-          .limit(1)
-      )[0];
-    await db
-      .delete(staffInvites)
-      .where(and(agencyEq(staffInvites.agencyId), sql`lower(${staffInvites.email}) = ${email}`));
-    return { status: "added" as const, staff: row };
-  }
-
+  // Always an invite with a one-time link, even for someone who already has a login:
+  // the link proves they own the mailbox.
+  const token = randomBytes(24).toString("hex");
+  const expiresAt = new Date(Date.now() + STAFF_INVITE_DAYS * 24 * 60 * 60 * 1000);
   const [invite] = await db
     .insert(staffInvites)
-    .values({
-      agencyId: currentAgencyId(),
-      email,
-      fullName,
-      role,
+    .values({ agencyId: currentAgencyId(), email, fullName, role, token, expiresAt })
+    .onConflictDoUpdate({
+      target: [staffInvites.agencyId, staffInvites.email],
+      set: { fullName, role, token, expiresAt, createdAt: new Date() },
     })
-    .onConflictDoNothing()
     .returning();
-  const pending =
-    invite ??
-    (
-      await db
-        .select()
-        .from(staffInvites)
-        .where(and(agencyEq(staffInvites.agencyId), sql`lower(${staffInvites.email}) = ${email}`))
-        .limit(1)
-    )[0];
-  return { status: "invited" as const, invite: pending };
+  return { status: "invited" as const, invite, token };
 }
 
 export async function updateStaffRole(id: string, role: "admin" | "staff") {
@@ -913,44 +880,56 @@ export async function removeStaffInvite(id: string) {
   await db.delete(staffInvites).where(and(eq(staffInvites.id, id), agencyEq(staffInvites.agencyId)));
 }
 
-export async function ensureStaffMembership(userId: string, email: string | null | undefined) {
+/**
+ * Staff access comes only from an existing staff row. Invites are accepted through
+ * their one-time link (acceptStaffInvite), never by matching the sign-in email,
+ * because sign-up doesn't verify email addresses.
+ */
+export async function ensureStaffMembership(userId: string, _email?: string | null) {
   await ensureAgency();
   await ensureAgencyMembershipSchema();
-  const existing = await getStaffProfileById(userId);
-  if (existing) return existing;
-  if (!email?.trim()) return null;
+  return getStaffProfileById(userId);
+}
 
-  const normalised = normalizeStaffEmail(email);
-  const [invite] = await db
+export const STAFF_INVITE_DAYS = 7;
+
+export async function getStaffInviteByToken(token: string) {
+  await ensureAgency();
+  await ensureAgencyMembershipSchema();
+  if (!token || token.length < 32) return null;
+  const [row] = await db
     .select()
     .from(staffInvites)
-    .where(and(agencyEq(staffInvites.agencyId), sql`lower(${staffInvites.email}) = ${normalised}`))
+    .where(
+      and(
+        eq(staffInvites.token, token),
+        gt(staffInvites.expiresAt, new Date()),
+        agencyEq(staffInvites.agencyId)
+      )
+    )
     .limit(1);
-  if (!invite) return null;
+  return row ?? null;
+}
 
-  const [staff] = await db
+/** Turns an invite into a staff row for the signed-in user, if their email matches it. */
+export async function acceptStaffInvite(token: string, userId: string, email: string) {
+  const invite = await getStaffInviteByToken(token);
+  if (!invite) return { ok: false as const, reason: "invalid" as const };
+  if (normalizeStaffEmail(invite.email) !== normalizeStaffEmail(email)) {
+    return { ok: false as const, reason: "email_mismatch" as const, email: invite.email };
+  }
+  await db
     .insert(staffProfiles)
     .values({
       id: userId,
       agencyId: currentAgencyId(),
-      email: normalised,
+      email: normalizeStaffEmail(email),
       fullName: invite.fullName,
       role: invite.role,
     })
-    .onConflictDoNothing()
-    .returning();
+    .onConflictDoNothing();
   await db.delete(staffInvites).where(and(eq(staffInvites.id, invite.id), agencyEq(staffInvites.agencyId)));
-  return (
-    staff ??
-    (
-      await db
-        .select()
-        .from(staffProfiles)
-        .where(and(eq(staffProfiles.id, userId), agencyEq(staffProfiles.agencyId)))
-        .limit(1)
-    )[0] ??
-    null
-  );
+  return { ok: true as const };
 }
 
 export interface BranchPortalSettings {

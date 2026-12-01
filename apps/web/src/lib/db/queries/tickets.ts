@@ -530,21 +530,25 @@ export async function completeWorkOrder(id: string, finalCost: number, clientCha
 }
 
 export async function attachDocumentToTicket(data: {
+  id?: string;
   branchId: string;
   ticketId: string;
   url: string;
   filename?: string;
   kind?: string;
+  meta?: Record<string, unknown>;
 }) {
   await ensureAgency();
   const { createDocument } = await import("./compliance");
   return createDocument({
+    id: data.id,
     branchId: data.branchId,
     entityType: "ticket",
     entityId: data.ticketId,
     kind: data.kind ?? "photo",
     url: data.url,
     filename: data.filename,
+    meta: data.meta,
   });
 }
 

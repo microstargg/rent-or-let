@@ -358,6 +358,22 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
       `ALTER TABLE tenant_applications ADD COLUMN IF NOT EXISTS custom_answers jsonb NOT NULL DEFAULT '[]'::jsonb`,
     ],
   },
+  {
+    // drizzle/0027_security_hardening.sql
+    name: "security_hardening",
+    probe: `SELECT (to_regclass('public.rate_limits') IS NOT NULL AND (to_regclass('public.staff_invites') IS NULL OR ${col("staff_invites", "token")})) AS ok`,
+    statements: [
+      `ALTER TABLE IF EXISTS staff_invites ADD COLUMN IF NOT EXISTS token text`,
+      `ALTER TABLE IF EXISTS staff_invites ADD COLUMN IF NOT EXISTS expires_at timestamptz`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS staff_invites_token ON staff_invites(token)`,
+      `DELETE FROM staff_invites WHERE token IS NULL`,
+      `CREATE TABLE IF NOT EXISTS rate_limits (
+  key text PRIMARY KEY,
+  hits integer NOT NULL DEFAULT 0,
+  window_start timestamptz NOT NULL DEFAULT now()
+)`,
+    ],
+  },
 ];
 
 const pendingByUrl = new Map<string, Promise<void>>();

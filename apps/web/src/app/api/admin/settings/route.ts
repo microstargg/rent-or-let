@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "crypto";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, requireAgencyAdminApi } from "@/lib/api-auth";
 import {
   getDefaultBranch,
   getBranchWithSettings,
@@ -69,7 +69,7 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireAgencyAdminApi("change agency settings");
   if (error) return error;
 
   const branch = await getDefaultBranch();
@@ -145,6 +145,8 @@ export async function POST(request: Request) {
   const action = url.searchParams.get("action");
 
   if (action === "stripe_connect") {
+    const admin = await requireAgencyAdminApi("set up online payments");
+    if (admin.error) return admin.error;
     if (!isStripeConfigured()) {
       return NextResponse.json({ error: "Stripe not configured" }, { status: 400 });
     }

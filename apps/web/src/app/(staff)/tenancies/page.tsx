@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -31,6 +32,7 @@ export default async function AdminTenanciesPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; page?: string; filter?: string }>;
 }) {
+  await requireStaffPage();
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   // Default to active when status omitted; "all" shows everything

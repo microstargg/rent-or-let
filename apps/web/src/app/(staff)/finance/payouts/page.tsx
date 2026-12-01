@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch, listLandlordPayouts, listLandlords } from "@/lib/db/queries";
 import { LandlordPayoutButton } from "@/components/admin/landlord-payout-button";
@@ -18,6 +19,7 @@ import { displayPersonName } from "@/lib/person-name";
 import { listPayoutsDue } from "@/lib/finance/payout-run";
 
 export default async function AdminPayoutsPage() {
+  await requireStaffPage();
   const branch = await getDefaultBranch();
   const [due, payouts, landlords] = branch
     ? await Promise.all([listPayoutsDue(branch.id), listLandlordPayouts(branch.id), listLandlords(branch.id)])

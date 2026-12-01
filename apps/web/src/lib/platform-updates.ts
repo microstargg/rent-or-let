@@ -32,6 +32,51 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-01d",
+    date: "2026-12-01",
+    title: "Security tightening",
+    summary: "Stronger checks on who can see staff screens, add admins and accept landlord invites.",
+    sections: [
+      {
+        heading: "What changed",
+        items: [
+          {
+            title: "Simpler landlord portal invites",
+            body: "Landlords now just sign in or create an account from their invite email, using the address you sent it to, and they're taken straight to their portal. Their account is only linked if the email matches.",
+          },
+          {
+            title: "Team invites arrive by email link",
+            body: "When you add someone to the team they get an email with a one-time link that works for 7 days. They sign in or create an account with that email address to join. If the email doesn't arrive, Settings shows the link so you can send it yourself.",
+            where: "Settings > Team",
+            href: "/settings?section=team",
+          },
+          {
+            title: "AI features are off during the trial",
+            body: "Reading certificates, invoices and PDF bank statements with AI, and AI drafting, are switched off while you're on the trial. Upload bank statements as CSV files from your online banking instead.",
+          },
+          {
+            title: "Certificates and photos are private",
+            body: "Compliance certificates, inspection photos and repair photos and files (including ones contractors email in) are now stored privately. They open only for signed-in staff, the property's landlord, or the tenant they're meant for, so a forwarded link no longer works for anyone else. Uploads must be a PDF or a photo, up to 4 MB.",
+          },
+          {
+            title: "Admin-only money and settings tools",
+            body: "Changing agency settings, connecting a bank account or online payments, downloading payout files and exporting finance data now need an admin. Other staff can still do day-to-day work, including bank statement uploads and tenant invites.",
+          },
+          {
+            title: "Safer unsubscribe links",
+            body: "The unsubscribe link in Let Flow emails now asks you to press a button first, so email security scanners can't switch your emails off by accident.",
+          },
+          {
+            title: "Only admins can add admins",
+            body: "Staff can still invite colleagues, but only an admin can invite someone as an admin.",
+            where: "Settings > Team",
+            href: "/settings",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01c",
     date: "2026-12-01",
     title: "Edit your website from Let Flow",

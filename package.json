@@ -21,5 +21,8 @@
     "@neondatabase/serverless": "^0.10.4",
     "dotenv": "^17.4.2",
     "turbo": "^2.5.4"
+  },
+  "overrides": {
+    "next": "^15.5.29"
   }
 }

@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -45,6 +46,7 @@ export default async function AdminTicketDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireStaffPage();
   const { id } = await params;
   const branch = await getDefaultBranch();
   const ticketRow = await getTicketById(id);

@@ -10,6 +10,7 @@ import {
   getInvoiceForRenter,
   createTicket,
   getActiveTenancyForRenter,
+  getTicketForRenter,
   addTicketMessage,
 } from "@/lib/db/queries";
 import { findFaultProblem } from "@/lib/portal/fault-guide";
@@ -92,13 +93,18 @@ export async function startRentCheckout(invoiceId: string) {
 
 export async function addPortalTicketMessage(input: { ticket_id: string; body: string }) {
   const { profile } = await renterContext();
+  // Only on the tenant's own repairs.
+  const ticket = await getTicketForRenter(input.ticket_id, profile.profile.branchId, profile.profile.renterId);
+  if (!ticket) throw new Error("Repair not found.");
+  const body = String(input.body ?? "").trim().slice(0, 5000);
+  if (!body) throw new Error("Write a message first.");
   await addTicketMessage({
     branchId: profile.profile.branchId,
     ticketId: input.ticket_id,
     senderType: "tenant",
     senderId: profile.profile.renterId,
     channel: "portal",
-    body: input.body,
+    body,
   });
   revalidatePath(`/portal/tickets/${input.ticket_id}`);
   revalidatePath("/portal/tickets");

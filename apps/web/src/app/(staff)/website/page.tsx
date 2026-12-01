@@ -1,6 +1,6 @@
 import { bindRequestAgency } from "@/lib/agency";
 import { siteUrlFor } from "@repo/config/server";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { getStaffProfileById } from "@/lib/db/queries";
 import { getSiteContentState, isWebsiteEditorEnabled, listSiteVersions } from "@/lib/db/queries/website";
 import { AdminPageHeader } from "@/components/admin/admin-page";
@@ -9,6 +9,7 @@ import { WebsiteEditor } from "@/components/website/website-editor";
 export const metadata = { title: "Website" };
 
 export default async function WebsitePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  await requireStaffPage();
   const [session, enabled, { tab }] = await Promise.all([requireStaffSession(), isWebsiteEditorEnabled(), searchParams]);
 
   if (!enabled) {

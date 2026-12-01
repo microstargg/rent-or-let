@@ -38,7 +38,7 @@ export function AiSettingsCard({ initial, configured }: { initial: boolean; conf
         <input type="checkbox" className="mt-1" checked={on} disabled={busy || !configured} onChange={(e) => save(e.target.checked)} />
         <span>Let staff read documents with AI</span>
       </label>
-      {!configured && <p className="mt-2 text-xs text-muted-foreground">AI isn&apos;t set up for this agency yet.</p>}
+      {!configured && <p className="mt-2 text-xs text-muted-foreground">AI features are switched off during the trial.</p>}
       {msg && (
         <p className="mt-2 text-sm" aria-live="polite">
           {msg}

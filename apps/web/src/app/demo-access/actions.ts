@@ -1,6 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isIpRateLimited } from "@/lib/rate-limit";
 import { redirect } from "next/navigation";
 import { bindRequestAgency } from "@/lib/agency";
 import { safeNextPath } from "@/lib/auth/redirect";
@@ -18,6 +19,15 @@ export async function enterDemoAccessCode(formData: FormData) {
   if (!isDemoAgencySlug(agency.slug)) redirect("/login");
 
   const next = safeNextPath(String(formData.get("next") ?? "")) ?? "/login";
+  // Stop anyone guessing the access code: 10 tries per 15 minutes per visitor.
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  if (await isIpRateLimited(ip, "demo-code", { limit: 10, windowSeconds: 15 * 60 })) {
+    const params = new URLSearchParams({ error: "1" });
+    if (next !== "/login") params.set("next", next);
+    redirect(`${DEMO_ACCESS_PATH}?${params}`);
+  }
+
   const expected = demoAccessCode();
   const entered = String(formData.get("code") ?? "").trim();
   // Compare digests so the check takes the same time whatever was typed.

@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { rentShortSuffix } from "@/lib/finance/rent-schedule";
 import { notFound } from "next/navigation";
@@ -109,6 +110,7 @@ interface AttentionRow {
 }
 
 export default async function EditPropertyPage({ params, searchParams }: EditPropertyPageProps) {
+  await requireStaffPage();
   const { id } = await params;
   const { tab } = await searchParams;
   const property = await getPropertyById(id);

@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch, listDepositRegister, listNotices } from "@/lib/db/queries";
 import { DepositRowActions } from "@/components/admin/deposit-row-actions";
@@ -15,6 +16,7 @@ import { displayPersonName } from "@/lib/person-name";
 import { formatDay, formatMoney, humanize } from "@/lib/utils";
 
 export default async function AdminLifecyclePage() {
+  await requireStaffPage();
   const branch = await getDefaultBranch();
   const [deposits, notices] = branch
     ? await Promise.all([listDepositRegister(branch.id), listNotices(branch.id)])

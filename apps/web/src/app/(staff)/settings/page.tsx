@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDefaultBranch, getBranchWithSettings, getStaffProfileById, listStaffInvites, listStaffProfiles } from "@/lib/db/queries";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { AgencySettingsClient } from "@/components/admin/agency-settings-client";
 import { StaffTeamClient } from "@/components/admin/staff-team-client";
 import { RegulatorySettingsClient } from "@/components/admin/regulatory-settings-client";
@@ -40,6 +40,7 @@ export default async function AdminSettingsPage({
 }: {
   searchParams: Promise<{ section?: string }>;
 }) {
+  await requireStaffPage();
   const { section: raw } = await searchParams;
   const section: SectionId = SECTIONS.some((s) => s.id === raw) ? (raw as SectionId) : "agency";
 

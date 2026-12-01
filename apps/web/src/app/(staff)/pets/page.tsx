@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import { getDefaultBranch, listPetRequests } from "@/lib/db/queries";
 import { isPetRequestOverdue } from "@/lib/rra/pet-request";
 import { PetRequestActions } from "@/components/admin/pet-request-actions";
@@ -18,6 +19,7 @@ function daysLeft(dueAt: Date | string) {
 }
 
 export default async function AdminPetsPage() {
+  await requireStaffPage();
   const branch = await getDefaultBranch();
   const rows = branch ? await listPetRequests(branch.id) : [];
   const open = rows

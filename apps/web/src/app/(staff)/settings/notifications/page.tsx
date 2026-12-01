@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { getBranchWithSettings, getDefaultBranch, getStaffProfileById } from "@/lib/db/queries";
 import { getStaffNotificationPrefs } from "@/lib/db/queries/notifications";
 import { isOutboundEmailConfigured } from "@/lib/email/send";
@@ -9,6 +9,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page";
 import { NotificationSettingsClient } from "@/components/admin/notification-settings-client";
 
 export default async function NotificationSettingsPage() {
+  await requireStaffPage();
   const session = await requireStaffSession();
   if (!session) redirect("/login");
   const branch = await getDefaultBranch();

@@ -73,6 +73,9 @@ export const staffInvites = pgTable(
     email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     role: text("role").notNull().default("staff"),
+    /** One-time link token emailed to the invitee (drizzle/0027). */
+    token: text("token"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("staff_invites_agency_email").on(table.agencyId, table.email)]
@@ -1182,7 +1185,7 @@ export const agreementSignatures = pgTable(
 
 /**
  * Files that must never sit at a public URL (ID, Right to Rent evidence, signed
- * agreements). Stored in a private Vercel Blob store when PRIVATE_BLOB_READ_WRITE_TOKEN
+ * agreements). Stored in a private Vercel Blob store when PRIVATE_BLOB_STORE_ID or PRIVATE_BLOB_READ_WRITE_TOKEN
  * is set, otherwise here as base64. See lib/storage/private-files.ts.
  */
 export const privateFiles = pgTable("private_files", {

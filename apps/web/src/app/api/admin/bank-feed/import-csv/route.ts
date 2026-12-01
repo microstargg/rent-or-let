@@ -6,6 +6,7 @@ import {
   importStatementRowsForBranch,
 } from "@/lib/bank-feed/csv-import";
 import { parseStatementPdf } from "@/lib/bank-feed/pdf-import";
+import { aiUnavailableMessage, isAiConfigured } from "@/lib/ai/client";
 
 // Reading a long PDF statement with the AI model can take a while.
 export const maxDuration = 120;
@@ -29,6 +30,12 @@ export async function POST(request: Request) {
 
   try {
     if (isPdf(file)) {
+      if (!isAiConfigured()) {
+        return NextResponse.json(
+          { error: `PDF statements are read with AI. ${aiUnavailableMessage()} Download a CSV statement from your online banking instead.` },
+          { status: 400 }
+        );
+      }
       const { rows, statementMoneyIn } = await parseStatementPdf(
         new Uint8Array(await file.arrayBuffer()),
         file.name

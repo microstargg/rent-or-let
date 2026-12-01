@@ -4,6 +4,7 @@ import { agencyEq, ensureAgency } from "@/lib/db/agency-scope";
 import { documents } from "@/lib/db/schema";
 import { getBranchWithSettings, getDefaultBranch } from "@/lib/db/queries";
 import { aiDocumentReadingOn } from "@/lib/branch-settings";
+import { privateDocumentId, readPrivateDocumentUrl } from "@/lib/storage/uploads";
 import { aiUnavailableMessage, generateAiObjectFromFile, isAiConfigured } from "./client";
 import {
   MAX_READ_BYTES,
@@ -69,6 +70,7 @@ export async function readCertificate(file: {
 }
 
 async function loadBytes(url: string): Promise<Uint8Array | null> {
+  if (privateDocumentId(url)) return readPrivateDocumentUrl(url);
   if (url.startsWith("/uploads/")) {
     const { readFile } = await import("fs/promises");
     const { join, normalize } = await import("path");

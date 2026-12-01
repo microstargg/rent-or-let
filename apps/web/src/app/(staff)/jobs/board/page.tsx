@@ -14,7 +14,7 @@ import { JobAssigneeSelect } from "@/components/admin/assignee-select";
 import { NewTaskDialog } from "@/components/admin/new-task-dialog";
 import { TaskCardActions } from "@/components/admin/task-card-actions";
 import { listAssignableStaff, listBoardTasks } from "@/lib/db/queries/notifications";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { londonDateKey } from "@/lib/notifications/preferences";
 import { formatDate, formatMoney, formatDay, humanize } from "@/lib/utils";
 import { listUpcomingSchedules } from "@/lib/maintenance/schedules";
@@ -54,6 +54,7 @@ export default async function JobsBoardPage({
     q?: string;
   }>;
 }) {
+  await requireStaffPage();
   const params = await searchParams;
   const [branch, session] = await Promise.all([getDefaultBranch(), requireStaffSession()]);
   const me = session?.user.id ?? null;

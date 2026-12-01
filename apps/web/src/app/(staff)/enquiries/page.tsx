@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch, listEnquiries, listAllProperties } from "@/lib/db/queries";
 import { listViewingDiary, toViewingItem } from "@/lib/db/queries/viewings";
@@ -18,6 +19,7 @@ export default async function AdminEnquiriesPage({
 }: {
   searchParams: Promise<{ view?: string; stage?: string; property?: string; source?: string; q?: string; page?: string }>;
 }) {
+  await requireStaffPage();
   const sp = await searchParams;
   const view = sp.view === "board" ? "board" : "list";
   const stage = sp.stage ?? "open";

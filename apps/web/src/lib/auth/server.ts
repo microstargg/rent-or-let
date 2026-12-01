@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/instance";
 import { bindRequestAgency } from "@/lib/agency";
 import {
@@ -43,3 +45,14 @@ export async function requireLandlordSession() {
 
   return { session, profile };
 }
+
+/**
+ * Page guard for staff screens. Call it at the top of EVERY staff page, not just the
+ * (staff) layout: on client-side navigation Next.js renders only the page segment,
+ * so a check that lives only in the layout can be skipped by a crafted request.
+ */
+export const requireStaffPage = cache(async () => {
+  const session = await requireStaffSession();
+  if (!session) redirect("/login?error=no-staff-access");
+  return session;
+});
