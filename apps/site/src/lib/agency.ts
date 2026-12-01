@@ -7,8 +7,11 @@ import {
   resolveAgencySlug,
   type Agency,
 } from "@repo/config/runtime";
+import type { SiteDocument } from "@repo/site-core";
+import { applySiteDocument, fetchSiteDocument } from "./site-content";
 
-export const getSiteAgency = cache(async (): Promise<Agency> => {
+/** Agency for this request, from the middleware header or Host, as built into the code. */
+export const getBaseAgency = cache(async (): Promise<Agency> => {
   const h = await headers();
   const headerSlug = h.get(AGENCY_SLUG_HEADER);
   if (headerSlug) return getAgencyBySlug(headerSlug);
@@ -17,6 +20,17 @@ export const getSiteAgency = cache(async (): Promise<Agency> => {
     headerSlug
   );
   return getAgencyBySlug(slug);
+});
+
+/** Website content edited in the platform, or null when the agency has not published any. */
+export const getSiteDocument = cache(async (): Promise<SiteDocument | null> => {
+  return fetchSiteDocument(await getBaseAgency());
+});
+
+/** Agency for this request with its published website content applied. */
+export const getSiteAgency = cache(async (): Promise<Agency> => {
+  const [agency, doc] = await Promise.all([getBaseAgency(), getSiteDocument()]);
+  return applySiteDocument(agency, doc);
 });
 
 export function platformOrigin(agency: Agency): string {

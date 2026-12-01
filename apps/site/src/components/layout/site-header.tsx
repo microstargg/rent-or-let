@@ -23,6 +23,10 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const tenant = useTenant();
   const { site: siteContent, id } = tenant;
+  const links = [
+    ...navLinks,
+    ...(tenant.menuPages ?? []).map((page) => ({ href: `/${page.slug}`, label: page.title })),
+  ];
   const phone = siteContent.contact.phone;
   const hours = siteContent.contact.hours;
   // Worked out after mount so the server and browser never disagree about the time.
@@ -49,7 +53,7 @@ export function SiteHeader() {
         <SiteLogo />
 
         <nav className="ml-auto hidden items-center gap-6 md:flex" aria-label="Main">
-          {navLinks.map(({ href, label }) => (
+          {links.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -118,7 +122,7 @@ export function SiteHeader() {
       {open && (
         <nav id="mobile-nav" aria-label="Main" className="border-t bg-card px-4 pb-5 pt-2 md:hidden">
           <div className="flex flex-col">
-            {navLinks.map(({ href, label }) => (
+            {links.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}

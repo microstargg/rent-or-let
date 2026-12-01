@@ -10,8 +10,13 @@ import { Button } from "@/components/ui/button";
 import { getTenant } from "@/lib/tenant";
 import { isVeriAgency } from "@/lib/veri";
 import { cn } from "@/lib/utils";
+import { withSeo } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("tenants", await baseMetadata());
+}
+
+async function baseMetadata(): Promise<Metadata> {
   const { name } = await getTenant();
   return {
     title: "Tenant services",

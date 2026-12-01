@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { draftMode, headers } from "next/headers";
 import { Archivo, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { TenantProvider } from "@repo/config";
 import { AGENCY_SLUG_HEADER } from "@repo/config/host";
-import { getAgencyBySlug } from "@repo/config/runtime";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CookieConsent } from "@/components/compliance/cookie-consent";
@@ -13,6 +12,8 @@ import { VeriFooter } from "@/veri/footer";
 import { TickObserver, tickBootScript } from "@/veri/tick-observer";
 import { TickDefs } from "@/veri/ui";
 import { VERI_AGENCY_ID } from "@/lib/veri";
+import { getSiteAgency, getSiteDocument } from "@/lib/agency";
+import { PreviewBanner } from "@/components/layout/preview-banner";
 import "./globals.css";
 import "./agency-themes.css";
 import "../veri/veri.css";
@@ -60,7 +61,7 @@ const previewMetadata: Metadata = {
 export async function generateMetadata(): Promise<Metadata> {
   const slug = (await headers()).get(AGENCY_SLUG_HEADER);
   if (!slug) return previewMetadata;
-  const agency = getAgencyBySlug(slug);
+  const agency = await getSiteAgency();
   return {
     title: {
       default:
@@ -80,6 +81,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Brand colours chosen in the platform's Website area (standard layout only). */
+function brandStyle(primary?: string, accent?: string): React.CSSProperties | undefined {
+  const style: Record<string, string> = {};
+  if (primary && HEX.test(primary)) style["--primary"] = primary;
+  if (accent && HEX.test(accent)) style["--accent"] = accent;
+  return Object.keys(style).length ? (style as React.CSSProperties) : undefined;
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -96,7 +107,8 @@ export default async function RootLayout({
     );
   }
 
-  const agency = getAgencyBySlug(slug);
+  const [agency, doc, draft] = await Promise.all([getSiteAgency(), getSiteDocument(), draftMode()]);
+  const previewing = draft.isEnabled;
 
   if (agency.slug === VERI_AGENCY_ID) {
     return (
@@ -109,6 +121,7 @@ export default async function RootLayout({
         <body className={`${veriSans.variable} ${veriMono.variable}`}>
           <script dangerouslySetInnerHTML={{ __html: tickBootScript }} />
           <TenantProvider tenant={agency.config}>
+            {previewing && <PreviewBanner />}
             <TickDefs />
             <VeriHeader />
             <main id="main" className="min-h-[60vh]">
@@ -124,9 +137,15 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en-GB" data-agency={agency.slug} data-platform-host={agency.runtime.platformHost}>
+    <html
+      lang="en-GB"
+      data-agency={agency.slug}
+      data-platform-host={agency.runtime.platformHost}
+      style={brandStyle(doc?.brand.primaryColor, doc?.brand.accentColor)}
+    >
       <body className={`${geistSans.variable} ${geistMono.variable} ${agencySans.variable} font-sans`}>
         <TenantProvider tenant={agency.config}>
+          {previewing && <PreviewBanner />}
           <SiteHeader />
           <main className="min-h-screen">{children}</main>
           <SiteFooter />

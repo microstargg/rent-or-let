@@ -5,8 +5,13 @@ import { PageHero } from "@/components/marketing/page-hero";
 import { VeriContact } from "@/veri/contact";
 import { getTenant } from "@/lib/tenant";
 import { isVeriAgency } from "@/lib/veri";
+import { withSeo } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("contact", await baseMetadata());
+}
+
+async function baseMetadata(): Promise<Metadata> {
   const { site, name } = await getTenant();
   const { address, phone, email } = site.contact;
   if (!phone && !address) {
