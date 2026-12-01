@@ -9,8 +9,8 @@ import { privateFiles } from "@/lib/db/schema";
  * Storage for files that must never be reachable from a public URL: passports,
  * Right to Rent evidence, references and signed agreements.
  *
- * With PRIVATE_BLOB_READ_WRITE_TOKEN set (a Vercel Blob store created as
- * "private", ideally in London), files go there. Without it they are kept in the
+ * With a private Vercel Blob store connected (PRIVATE_BLOB_STORE_ID, using the
+ * deployment's OIDC token, or PRIVATE_BLOB_READ_WRITE_TOKEN), files go there. Without it they are kept in the
  * agency's own database, so the feature works with no extra setup. Either way
  * they are only ever served through a route that checks who is asking.
  */
@@ -26,8 +26,23 @@ export const PRIVATE_FILE_TYPES: Record<string, string> = {
   "image/webp": "webp",
 };
 
-function blobToken(): string | undefined {
-  return process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim() || undefined;
+type BlobAuth = { token: string } | { storeId: string };
+
+/** How to reach the private store, or undefined to keep files in the database. */
+function blobAuth(): BlobAuth | undefined {
+  const token = process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim();
+  if (token) return { token };
+  const storeId = process.env.PRIVATE_BLOB_STORE_ID?.trim();
+  // OIDC tokens only exist on Vercel deployments.
+  if (storeId && process.env.VERCEL) return { storeId };
+  return undefined;
+}
+
+/** Auth for reading or deleting a file already in the store. */
+function existingBlobAuth(): BlobAuth {
+  const auth = blobAuth();
+  if (!auth) throw new Error("This file is in private Blob storage, which is not configured");
+  return auth;
 }
 
 export function sha256Hex(bytes: Uint8Array): string {
@@ -48,11 +63,11 @@ export async function savePrivateFile(opts: {
 }): Promise<SavedPrivateFile> {
   await ensureAgency();
   const sha256 = sha256Hex(opts.bytes);
-  const token = blobToken();
-  if (token) {
+  const auth = blobAuth();
+  if (auth) {
     const blob = await put(`${currentAgencyId()}/${opts.pathname}`, Buffer.from(opts.bytes), {
       access: "private",
-      token,
+      ...auth,
       contentType: opts.contentType,
       addRandomSuffix: true,
     });
@@ -85,7 +100,7 @@ export async function readPrivateFile(key: string): Promise<{ bytes: Uint8Array;
     const pathname = key.slice(5);
     // Never read another agency's files, whatever key is stored.
     if (!pathname.startsWith(`${currentAgencyId()}/`)) return null;
-    const result = await get(pathname, { access: "private", token: blobToken(), useCache: false });
+    const result = await get(pathname, { access: "private", ...existingBlobAuth(), useCache: false });
     if (!result || result.statusCode !== 200) return null;
     const bytes = new Uint8Array(await new Response(result.stream).arrayBuffer());
     return { bytes, contentType: result.blob.contentType };
@@ -102,7 +117,7 @@ export async function deletePrivateFile(key: string): Promise<void> {
   } else if (key.startsWith("blob:")) {
     const pathname = key.slice(5);
     if (!pathname.startsWith(`${currentAgencyId()}/`)) return;
-    await del(pathname, { token: blobToken() });
+    await del(pathname, existingBlobAuth());
   }
 }
 

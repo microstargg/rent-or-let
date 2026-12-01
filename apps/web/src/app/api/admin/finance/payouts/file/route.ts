@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, requireAgencyAdminApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { listPayoutsDue } from "@/lib/finance/payout-run";
 import { toCsv } from "@/lib/finance/tax";
 
 /** CSV of payouts due, for uploading to the bank as a bulk payment. Landlords with no bank details are left out. */
 export async function GET() {
-  const { error } = await requireAdminApi();
+  const { error } = await requireAgencyAdminApi("download payout files");
   if (error) return error;
   const branch = await getDefaultBranch();
   if (!branch) return NextResponse.json({ error: "No branch configured" }, { status: 400 });

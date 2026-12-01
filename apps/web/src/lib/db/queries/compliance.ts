@@ -50,6 +50,8 @@ export function computeComplianceStatus(
 }
 
 export async function createDocument(data: {
+  /** Set when the id is needed up front (private files: the URL holds it). */
+  id?: string;
   branchId: string;
   entityType: string;
   entityId: string;
@@ -62,6 +64,7 @@ export async function createDocument(data: {
   const [row] = await db
     .insert(documents)
     .values({
+      ...(data.id ? { id: data.id } : {}),
       agencyId: currentAgencyId(),
       branchId: data.branchId,
       entityType: data.entityType,

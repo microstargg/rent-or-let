@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { publicCorsPreflight, withPublicCors } from "@/lib/public-cors";
@@ -22,6 +23,7 @@ export async function OPTIONS(request: Request) {
 
 export async function POST(request: Request) {
   const agency = bindAgencyFromRequest(request);
+  if (await isRateLimited(request, "enquiry")) return withPublicCors(tooManyRequests(), agency, request);
   try {
     const body = await request.json();
     const data = enquirySchema.parse(body);

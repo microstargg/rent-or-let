@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { requireStaffSession } from "@/lib/auth/server";
-import { addPropertyImage, countPropertyImages } from "@/lib/db/queries";
+import { addPropertyImage, countPropertyImages, propertyBelongsToAgency } from "@/lib/db/queries";
+import { PRIVATE_FILE_TYPES, sniffDocumentType } from "@/lib/storage/private-files";
 import { syncPropertyToPortals } from "@/lib/portals/sync-worker";
 
 export async function POST(request: Request) {
@@ -17,7 +18,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing file or property_id" }, { status: 400 });
     }
 
-    const ext = file.name.split(".").pop() ?? "jpg";
+    if (!(await propertyBelongsToAgency(propertyId))) {
+      return NextResponse.json({ error: "Property not found" }, { status: 404 });
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      return NextResponse.json({ error: "That photo is too big. The limit is 4 MB." }, { status: 413 });
+    }
+    // Listing photos are public, so only real images: never HTML, SVG or scripts.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sniffed = sniffDocumentType(bytes);
+    if (!sniffed || !["image/jpeg", "image/png", "image/webp"].includes(sniffed)) {
+      return NextResponse.json({ error: "Upload a JPEG, PNG or WebP photo." }, { status: 400 });
+    }
+    const ext = PRIVATE_FILE_TYPES[sniffed];
     const pathname = `properties/${propertyId}/${Date.now()}.${ext}`;
 
     let publicUrl: string;
@@ -29,7 +42,12 @@ export async function POST(request: Request) {
     }
 
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(pathname, file, { access: "public" });
+      const blob = await put(pathname, Buffer.from(bytes), {
+        access: "public",
+        contentType: sniffed,
+        // Always the public store, never the private one.
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
       publicUrl = blob.url;
     } else {
       // Local dev fallback: store in public/uploads
@@ -38,7 +56,7 @@ export async function POST(request: Request) {
       const dir = join(process.cwd(), "public", "uploads", propertyId);
       await mkdir(dir, { recursive: true });
       const filename = `${Date.now()}.${ext}`;
-      const buffer = Buffer.from(await file.arrayBuffer());
+      const buffer = Buffer.from(bytes);
       await writeFile(join(dir, filename), buffer);
       publicUrl = `/uploads/${propertyId}/${filename}`;
     }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { put } from "@vercel/blob";
+import { PRIVATE_FILE_MAX_BYTES } from "@/lib/storage/private-files";
+import { savePrivateDocument, UploadTypeError } from "@/lib/storage/uploads";
 import { requireAdminApi } from "@/lib/api-auth";
 import {
   updateTicketStatus,
@@ -8,7 +9,6 @@ import {
   updateWorkOrder,
   getTicketById,
   getDefaultBranch,
-  attachDocumentToTicket,
   approveWorkOrder,
   completeWorkOrder,
   listWorkOrders,
@@ -36,27 +36,26 @@ export async function PATCH(
     const form = await request.formData();
     const file = form.get("file") as File | null;
     if (!file) return NextResponse.json({ error: "Missing file" }, { status: 400 });
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const pathname = `tickets/${id}/${Date.now()}.${ext}`;
-    let url: string;
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
-      url = blob.url;
-    } else {
-      const { writeFile, mkdir } = await import("fs/promises");
-      const { join } = await import("path");
-      const dir = join(process.cwd(), "public", "uploads", "tickets", id);
-      await mkdir(dir, { recursive: true });
-      const filename = `${Date.now()}.${ext}`;
-      await writeFile(join(dir, filename), Buffer.from(await file.arrayBuffer()));
-      url = `/uploads/tickets/${id}/${filename}`;
+    if (file.size > PRIVATE_FILE_MAX_BYTES) {
+      return NextResponse.json({ error: "That file is too big. The limit is 4 MB." }, { status: 413 });
     }
-    const doc = await attachDocumentToTicket({
-      branchId: branch.id,
-      ticketId: id,
-      url,
-      filename: file.name,
-    });
+    const ticket = await getTicketById(id);
+    if (!ticket) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    let doc;
+    try {
+      doc = await savePrivateDocument({
+        branchId: branch.id,
+        entityType: "ticket",
+        entityId: ticket.ticket.id,
+        kind: file.type.startsWith("image/") ? "photo" : "document",
+        filename: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        folder: `tickets/${ticket.ticket.id}`,
+      });
+    } catch (err) {
+      if (err instanceof UploadTypeError) return NextResponse.json({ error: err.message }, { status: 400 });
+      throw err;
+    }
     return NextResponse.json(doc);
   }
 

@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { publicCorsPreflight, withPublicCors } from "@/lib/public-cors";
 import { insertComplaint } from "@/lib/db/queries";
 
 const complaintSchema = z.object({
-  tenant_name: z.string().min(1),
-  tenant_email: z.string().email(),
-  subject: z.string().min(1),
-  description: z.string().min(1),
+  tenant_name: z.string().min(1).max(200),
+  tenant_email: z.string().email().max(254),
+  subject: z.string().min(1).max(300),
+  description: z.string().min(1).max(10000),
   property_id: z.string().uuid().optional(),
 });
 
@@ -19,6 +20,7 @@ export async function OPTIONS(request: Request) {
 
 export async function POST(request: Request) {
   const agency = bindAgencyFromRequest(request);
+  if (await isRateLimited(request, "complaint")) return withPublicCors(tooManyRequests(), agency, request);
   try {
     const body = await request.json();
     const data = complaintSchema.parse(body);

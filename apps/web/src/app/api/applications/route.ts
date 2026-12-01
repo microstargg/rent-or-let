@@ -1,26 +1,28 @@
 import { NextResponse } from "next/server";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { insertTenantApplication } from "@/lib/db/queries";
 
 const applicationSchema = z.object({
   property_id: z.string().uuid().nullable().optional(),
-  first_name: z.string().min(1),
-  last_name: z.string().min(1),
-  email: z.string().email(),
-  phone: z.string().min(1),
-  employment_status: z.string().min(1),
+  first_name: z.string().min(1).max(100),
+  last_name: z.string().min(1).max(100),
+  email: z.string().email().max(254),
+  phone: z.string().min(1).max(30),
+  employment_status: z.string().min(1).max(100),
   annual_income: z.number().nullable().optional(),
-  current_address: z.string().min(1),
-  move_in_date: z.string().nullable().optional(),
+  current_address: z.string().min(1).max(500),
+  move_in_date: z.string().max(30).nullable().optional(),
   occupants: z.number().int().min(1).default(1),
   pets: z.boolean().default(false),
-  pets_details: z.string().nullable().optional(),
-  additional_info: z.string().nullable().optional(),
+  pets_details: z.string().max(2000).nullable().optional(),
+  additional_info: z.string().max(5000).nullable().optional(),
 });
 
 export async function POST(request: Request) {
   bindAgencyFromRequest(request);
+  if (await isRateLimited(request, "application")) return tooManyRequests();
   try {
     const body = await request.json();
     const data = applicationSchema.parse(body);

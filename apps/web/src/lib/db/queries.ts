@@ -442,14 +442,27 @@ export async function countPropertyImages(propertyId: string) {
   return result?.value ?? 0;
 }
 
+/** Only images on this agency's properties (property_images has no agency_id of its own). */
 export async function getPropertyImage(imageId: string) {
   await ensureAgency();
   const [row] = await db
-    .select()
+    .select({ image: propertyImages })
     .from(propertyImages)
-    .where(eq(propertyImages.id, imageId))
+    .innerJoin(properties, eq(propertyImages.propertyId, properties.id))
+    .where(and(eq(propertyImages.id, imageId), agencyEq(properties.agencyId)))
     .limit(1);
-  return row ?? null;
+  return row?.image ?? null;
+}
+
+export async function propertyBelongsToAgency(propertyId: string): Promise<boolean> {
+  await ensureAgency();
+  if (!/^[0-9a-f-]{36}$/i.test(propertyId)) return false;
+  const [row] = await db
+    .select({ id: properties.id })
+    .from(properties)
+    .where(and(eq(properties.id, propertyId), agencyEq(properties.agencyId)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function deletePropertyImage(imageId: string) {
@@ -497,6 +510,7 @@ export async function setPropertyImagePrimary(imageId: string) {
 
 export async function reorderPropertyImages(propertyId: string, imageIds: string[]) {
   await ensureAgency();
+  if (!(await propertyBelongsToAgency(propertyId))) return;
   for (let i = 0; i < imageIds.length; i++) {
     await db
       .update(propertyImages)
