@@ -3,7 +3,7 @@ import { siteContent } from "./site";
 
 /**
  * Fictional agency for sales demos and the public demo on demo.letflow.app.
- * `domain` is the demo's public agency website (the letflow-sites main deployment),
+ * `domain` is the demo's public agency website (demo-site.letflow.app on the letflow-sites project),
  * not the platform, so "View website" and listing links go to the site.
  */
 const config: TenantConfig = {
@@ -11,7 +11,7 @@ const config: TenantConfig = {
   name: "LetFlow Demo Lettings",
   shortName: "Demo",
   productName: "LetFlow Demo",
-  domain: "https://letflow-sites-git-main-bens-projects-a61fe932.vercel.app",
+  domain: "https://demo-site.letflow.app",
   paymentRefPrefix: "DEM",
   logo: {
     type: "text",
