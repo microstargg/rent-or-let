@@ -1,5 +1,6 @@
 import { readFile } from "fs/promises";
 import path from "path";
+import { privateDocumentId, readPrivateDocumentUrl } from "@/lib/storage/uploads";
 import { parseInspectionReport } from "@/lib/inspections/report";
 import { readJpeg, type PdfImage } from "./simple-pdf";
 
@@ -19,6 +20,10 @@ function reportPhotoUrls(meta: unknown): string[] {
 
 /** Only our own upload storage: local /uploads in dev, Vercel Blob in production. */
 async function fetchPhotoBytes(url: string): Promise<Uint8Array | null> {
+  if (privateDocumentId(url)) {
+    const bytes = await readPrivateDocumentUrl(url).catch(() => null);
+    return bytes && bytes.length <= MAX_BYTES ? bytes : null;
+  }
   if (url.startsWith("/uploads/inspections/")) {
     const publicDir = path.join(process.cwd(), "public");
     const file = path.normalize(path.join(publicDir, url));

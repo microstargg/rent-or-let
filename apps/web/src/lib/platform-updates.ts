@@ -55,6 +55,10 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             body: "Reading certificates, invoices and PDF bank statements with AI, and AI drafting, are switched off while you're on the trial. Upload bank statements as CSV files from your online banking instead.",
           },
           {
+            title: "Certificates and photos are private",
+            body: "Compliance certificates, inspection photos and repair photos and files (including ones contractors email in) are now stored privately. They open only for signed-in staff, the property's landlord, or the tenant they're meant for, so a forwarded link no longer works for anyone else. Uploads must be a PDF or a photo, up to 4 MB.",
+          },
+          {
             title: "Only admins can add admins",
             body: "Staff can still invite colleagues, but only an admin can invite someone as an admin.",
             where: "Settings > Team",
