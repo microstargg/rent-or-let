@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, requireAgencyAdminApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { ensureAgency } from "@/lib/db/agency-scope";
 import { EnableBankingError, isOpenBankingEnabled, listAspsps } from "@/lib/bank-feed/enable-banking";
@@ -13,7 +13,7 @@ import { canEncryptSecrets } from "@/lib/bank-feed/secret-box";
 
 /** POST multipart { appId, key: .pem file } — save the agency's own Enable Banking app. */
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireAgencyAdminApi("change bank connection details");
   if (error) return error;
   await ensureAgency();
   const branch = await getDefaultBranch();
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
 /** DELETE — forget the agency's app; bank links made with it stop syncing. */
 export async function DELETE() {
-  const { error } = await requireAdminApi();
+  const { error } = await requireAgencyAdminApi("change bank connection details");
   if (error) return error;
   await ensureAgency();
   const branch = await getDefaultBranch();

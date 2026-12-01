@@ -59,6 +59,14 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             body: "Compliance certificates, inspection photos and repair photos and files (including ones contractors email in) are now stored privately. They open only for signed-in staff, the property's landlord, or the tenant they're meant for, so a forwarded link no longer works for anyone else. Uploads must be a PDF or a photo, up to 4 MB.",
           },
           {
+            title: "Admin-only money and settings tools",
+            body: "Changing agency settings, connecting a bank account or online payments, downloading payout files and exporting finance data now need an admin. Other staff can still do day-to-day work, including bank statement uploads and tenant invites.",
+          },
+          {
+            title: "Safer unsubscribe links",
+            body: "The unsubscribe link in Let Flow emails now asks you to press a button first, so email security scanners can't switch your emails off by accident.",
+          },
+          {
             title: "Only admins can add admins",
             body: "Staff can still invite colleagues, but only an admin can invite someone as an admin.",
             where: "Settings > Team",

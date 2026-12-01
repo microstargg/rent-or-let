@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { publicCorsPreflight, withPublicCors } from "@/lib/public-cors";
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const agency = bindAgencyFromRequest(request);
+  if (await isRateLimited(request, "viewing")) return withPublicCors(tooManyRequests(), agency, request);
   const parsed = bookSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return withPublicCors(NextResponse.json({ error: "Please check your details." }, { status: 400 }), agency, request);
