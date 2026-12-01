@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth, requireStaffSession, requireLandlordSession } from "@/lib/auth/server";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ensureAgencyMembershipSchema, ensureJobInvoiceSchema } from "@/lib/db/ensure-schema";
+import { isWebsiteEditorEnabled } from "@/lib/db/queries/website";
 
 export default async function AdminLayout({
   children,
@@ -25,5 +26,11 @@ export default async function AdminLayout({
     console.error("[admin] failed to apply job invoice schema", err);
   }
 
-  return <AdminShell email={session.user.email}>{children}</AdminShell>;
+  const showWebsite = await isWebsiteEditorEnabled();
+
+  return (
+    <AdminShell email={session.user.email} showWebsite={showWebsite}>
+      {children}
+    </AdminShell>
+  );
 }

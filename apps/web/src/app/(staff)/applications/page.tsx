@@ -25,6 +25,29 @@ function holdingSummary(app: {
   };
 }
 
+/** Answers to the agency's own questions from the website application form. */
+function ExtraAnswers({ answers }: { answers: unknown }) {
+  const list = Array.isArray(answers)
+    ? (answers as Array<{ label?: unknown; answer?: unknown }>).filter(
+        (a) => typeof a?.label === "string" && typeof a?.answer === "string" && a.answer
+      )
+    : [];
+  if (!list.length) return null;
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer font-medium text-primary">Extra questions ({list.length})</summary>
+      <dl className="mt-2 space-y-2">
+        {list.map((a, i) => (
+          <div key={i}>
+            <dt className="text-xs text-muted-foreground">{String(a.label)}</dt>
+            <dd className="whitespace-pre-line">{String(a.answer)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 const PASSED = new Set(["passed", "passed_with_guarantor", "complete"]);
 
 type NextStep =
@@ -79,6 +102,7 @@ export default async function AdminApplicationsPage() {
                         {application.phone}
                       </a>
                     )}
+                    <ExtraAnswers answers={application.customAnswers} />
                   </td>
                   <td className="px-4 py-3">
                     {application.propertyId ? (

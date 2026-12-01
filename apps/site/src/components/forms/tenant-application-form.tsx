@@ -7,10 +7,77 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { platformPost, PUBLIC_API } from "@/lib/platform-client";
+import { DEFAULT_APPLY_FORM, type ApplyFormSettings, type ApplyQuestion } from "@repo/site-core";
 
 interface TenantApplicationFormProps {
   properties: { id: string; label: string }[];
   initialPropertyId?: string;
+  /** Optional parts the agency switched on or off in the platform. */
+  sections?: ApplyFormSettings["sections"];
+  /** The agency's own questions, asked on the last step. */
+  questions?: ApplyQuestion[];
+  thankYou?: string;
+}
+
+const selectClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+function QuestionField({
+  question,
+  value,
+  onChange,
+}: {
+  question: ApplyQuestion;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = `q_${question.id}`;
+  const label = `${question.label}${question.required ? " *" : ""}`;
+  if (question.type === "long") {
+    return (
+      <div>
+        <Label htmlFor={id}>{label}</Label>
+        <Textarea
+          id={id}
+          value={value}
+          required={question.required}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    );
+  }
+  if (question.type === "yesno" || question.type === "choice") {
+    const options = question.type === "yesno" ? ["Yes", "No"] : (question.options ?? []);
+    return (
+      <div>
+        <Label htmlFor={id}>{label}</Label>
+        <select
+          id={id}
+          value={value}
+          required={question.required}
+          onChange={(e) => onChange(e.target.value)}
+          className={selectClass}
+        >
+          <option value="">Select…</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        value={value}
+        required={question.required}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,11 +85,16 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function TenantApplicationForm({
   properties,
   initialPropertyId,
+  sections = DEFAULT_APPLY_FORM.sections,
+  questions = [],
+  thankYou,
 }: TenantApplicationFormProps) {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const questionsComplete = questions.every((q) => !q.required || Boolean(answers[q.id]?.trim()));
   const [step, setStep] = useState(1);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [formData, setFormData] = useState<Record<string, string>>(
-    initialPropertyId ? { property_id: initialPropertyId } : {}
+    initialPropertyId ? { property_id: initialPropertyId } : {},
   );
 
   // Mirror the platform's required fields so applicants can't reach submit with a payload it rejects.
@@ -48,13 +120,17 @@ export function TenantApplicationForm({
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         employment_status: formData.employment_status,
-        annual_income: formData.annual_income ? Number(formData.annual_income) : null,
+        annual_income:
+          sections.income && formData.annual_income ? Number(formData.annual_income) : null,
         current_address: formData.current_address,
-        move_in_date: formData.move_in_date || null,
-        occupants: Number(formData.occupants) || 1,
-        pets: formData.pets === "yes",
-        pets_details: formData.pets_details || null,
-        additional_info: formData.additional_info || null,
+        move_in_date: sections.moveIn ? formData.move_in_date || null : null,
+        occupants: sections.occupants ? Number(formData.occupants) || 1 : 1,
+        pets: sections.pets && formData.pets === "yes",
+        pets_details: sections.pets ? formData.pets_details || null : null,
+        additional_info: sections.additionalInfo ? formData.additional_info || null : null,
+        custom_answers: questions
+          .map((q) => ({ id: q.id, answer: answers[q.id]?.trim() ?? "" }))
+          .filter((a) => a.answer),
       });
       if (!res.ok) throw new Error("Failed");
       setStatus("success");
@@ -68,7 +144,8 @@ export function TenantApplicationForm({
       <div className="mt-8 rounded-xl border bg-green-50 p-6">
         <h2 className="font-semibold text-green-900">Application submitted</h2>
         <p className="mt-2 text-sm text-green-800">
-          Thank you. We will review your application and contact you within 2 working days.
+          {thankYou ||
+            "Thank you. We will review your application and contact you within 2 working days."}
         </p>
       </div>
     );
@@ -170,15 +247,17 @@ export function TenantApplicationForm({
               <option value="other">Other</option>
             </select>
           </div>
-          <div>
-            <Label htmlFor="annual_income">Annual income (£)</Label>
-            <Input
-              id="annual_income"
-              type="number"
-              value={formData.annual_income ?? ""}
-              onChange={(e) => updateField("annual_income", e.target.value)}
-            />
-          </div>
+          {sections.income && (
+            <div>
+              <Label htmlFor="annual_income">Annual income (£)</Label>
+              <Input
+                id="annual_income"
+                type="number"
+                value={formData.annual_income ?? ""}
+                onChange={(e) => updateField("annual_income", e.target.value)}
+              />
+            </div>
+          )}
           <div>
             <Label htmlFor="current_address">Current address *</Label>
             <Textarea
@@ -188,27 +267,33 @@ export function TenantApplicationForm({
               required
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="move_in_date">Preferred move-in date</Label>
-              <Input
-                id="move_in_date"
-                type="date"
-                value={formData.move_in_date ?? ""}
-                onChange={(e) => updateField("move_in_date", e.target.value)}
-              />
+          {(sections.moveIn || sections.occupants) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {sections.moveIn && (
+                <div>
+                  <Label htmlFor="move_in_date">Preferred move-in date</Label>
+                  <Input
+                    id="move_in_date"
+                    type="date"
+                    value={formData.move_in_date ?? ""}
+                    onChange={(e) => updateField("move_in_date", e.target.value)}
+                  />
+                </div>
+              )}
+              {sections.occupants && (
+                <div>
+                  <Label htmlFor="occupants">Number of occupants</Label>
+                  <Input
+                    id="occupants"
+                    type="number"
+                    min={1}
+                    value={formData.occupants ?? "1"}
+                    onChange={(e) => updateField("occupants", e.target.value)}
+                  />
+                </div>
+              )}
             </div>
-            <div>
-              <Label htmlFor="occupants">Number of occupants</Label>
-              <Input
-                id="occupants"
-                type="number"
-                min={1}
-                value={formData.occupants ?? "1"}
-                onChange={(e) => updateField("occupants", e.target.value)}
-              />
-            </div>
-          </div>
+          )}
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setStep(1)}>
               Back
@@ -223,19 +308,21 @@ export function TenantApplicationForm({
       {step === 3 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Additional information</h2>
-          <div>
-            <Label htmlFor="pets">Do you have pets?</Label>
-            <select
-              id="pets"
-              value={formData.pets ?? "no"}
-              onChange={(e) => updateField("pets", e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="no">No</option>
-              <option value="yes">Yes</option>
-            </select>
-          </div>
-          {formData.pets === "yes" && (
+          {sections.pets && (
+            <div>
+              <Label htmlFor="pets">Do you have pets?</Label>
+              <select
+                id="pets"
+                value={formData.pets ?? "no"}
+                onChange={(e) => updateField("pets", e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+          )}
+          {sections.pets && formData.pets === "yes" && (
             <div>
               <Label htmlFor="pets_details">Pet details</Label>
               <Textarea
@@ -245,17 +332,27 @@ export function TenantApplicationForm({
               />
             </div>
           )}
-          <div>
-            <Label htmlFor="additional_info">Anything else we should know?</Label>
-            <Textarea
-              id="additional_info"
-              value={formData.additional_info ?? ""}
-              onChange={(e) => updateField("additional_info", e.target.value)}
+          {questions.map((question) => (
+            <QuestionField
+              key={question.id}
+              question={question}
+              value={answers[question.id] ?? ""}
+              onChange={(value) => setAnswers((prev) => ({ ...prev, [question.id]: value }))}
             />
-          </div>
+          ))}
+          {sections.additionalInfo && (
+            <div>
+              <Label htmlFor="additional_info">Anything else we should know?</Label>
+              <Textarea
+                id="additional_info"
+                value={formData.additional_info ?? ""}
+                onChange={(e) => updateField("additional_info", e.target.value)}
+              />
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
-            We use these details to assess your application, carry out referencing and Right to
-            Rent checks, and share them with the landlord. See our{" "}
+            We use these details to assess your application, carry out referencing and Right to Rent
+            checks, and share them with the landlord. See our{" "}
             <Link href="/legal/privacy" className="underline hover:text-primary">
               Privacy Notice
             </Link>
@@ -270,7 +367,7 @@ export function TenantApplicationForm({
             <Button variant="outline" onClick={() => setStep(2)}>
               Back
             </Button>
-            <Button onClick={handleSubmit} disabled={status === "loading"}>
+            <Button onClick={handleSubmit} disabled={status === "loading" || !questionsComplete}>
               {status === "loading" ? "Submitting…" : "Submit application"}
             </Button>
           </div>

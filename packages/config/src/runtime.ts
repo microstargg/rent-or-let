@@ -81,7 +81,9 @@ export function getAgencyRuntime(slug: string): AgencyRuntime {
     shared("NEON_AUTH_COOKIE_SECRET")
   );
 
-  const isFallback = slug === fallbackAgencySlug();
+  // NEXT_PUBLIC_SITE_URL names the production fallback agency's site. Previews always
+  // run the demo, which has its own site in its tenant config, so it is skipped there.
+  const isFallback = slug === fallbackAgencySlug() && process.env.VERCEL_ENV !== "preview";
   const publicSiteUrl =
     agencyEnv(slug, "PUBLIC_SITE_URL") ||
     (isFallback ? process.env.NEXT_PUBLIC_SITE_URL?.trim() : undefined) ||

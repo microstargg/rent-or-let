@@ -336,8 +336,10 @@ export function buildDemoDataset(today: Date = new Date()): DemoDataset {
     slug: A,
     name: "LetFlow Demo Lettings",
     platform_host: "demo.letflow.app",
-    public_site_url: null,
-    website_enabled: false,
+    public_site_url: "https://demo-site.letflow.app",
+    website_enabled: true,
+    // So the Website editor can be tried on the demo (there is no demo public site to preview).
+    website_editor_enabled: true,
   });
 
   data.branches.push({

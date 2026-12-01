@@ -17,6 +17,8 @@ const WIPE_TABLES = [
   "landlord_invites",
   "property_images",
   "site_content",
+  "website_content",
+  "website_versions",
   "portal_sync_logs",
   "portal_sync_jobs",
   "cookie_consents",
