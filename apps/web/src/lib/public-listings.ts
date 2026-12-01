@@ -34,7 +34,10 @@ export function toPublicListing(property: Property): PublicListing {
   };
 }
 
-export async function notifySiteRevalidate(paths: string[] = ["/properties", "/"]) {
+export async function notifySiteRevalidate(
+  paths: string[] = ["/properties", "/"],
+  tags: string[] = []
+) {
   const agency = getAgency();
   const url = agency.runtime.revalidateUrl;
   const secret = agency.runtime.revalidateSecret;
@@ -47,7 +50,7 @@ export async function notifySiteRevalidate(paths: string[] = ["/properties", "/"
         "Content-Type": "application/json",
         Authorization: `Bearer ${secret}`,
       },
-      body: JSON.stringify({ paths }),
+      body: JSON.stringify(tags.length ? { paths, tags } : { paths }),
     });
   } catch (error) {
     console.error("[revalidate] failed to ping public site", error);

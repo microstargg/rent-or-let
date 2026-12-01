@@ -9,6 +9,7 @@ import { tryFetchListings } from "@/lib/platform";
 import { getTenant } from "@/lib/tenant";
 import { isVeriAgency } from "@/lib/veri";
 import { isAvailableNow, sortListings } from "@/lib/listing";
+import { withSeo } from "@/lib/seo";
 
 interface PropertiesPageProps {
   searchParams: Promise<{
@@ -21,6 +22,10 @@ interface PropertiesPageProps {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("properties", await baseMetadata());
+}
+
+async function baseMetadata(): Promise<Metadata> {
   const { id, name, site } = await getTenant();
   if (isVeriAgency(id)) {
     return {

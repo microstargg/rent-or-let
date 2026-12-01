@@ -3,8 +3,13 @@ import { TenantApplicationForm } from "@/components/forms/tenant-application-for
 import { PageHero } from "@/components/marketing/page-hero";
 import { fetchListingsOrEmpty } from "@/lib/platform";
 import { getTenant } from "@/lib/tenant";
+import { withSeo } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("apply", await baseMetadata());
+}
+
+async function baseMetadata(): Promise<Metadata> {
   const { name } = await getTenant();
   return {
     title: "Apply to rent",

@@ -22,6 +22,7 @@ export async function VeriFooter() {
         { href: "/apply", label: "Apply to rent" },
         { href: "/about", label: "About Veri" },
         { href: "/contact", label: "Contact" },
+        ...(agency.config.menuPages ?? []).map((page) => ({ href: `/${page.slug}`, label: page.title })),
       ],
     },
     {

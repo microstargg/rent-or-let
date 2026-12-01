@@ -9,6 +9,12 @@ import { tryFetchListings } from "@/lib/platform";
 import { getTenant } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { isVeriAgency } from "@/lib/veri";
+import { withSeo } from "@/lib/seo";
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("home", {});
+}
 
 export default async function HomePage() {
   const tenant = await getTenant();

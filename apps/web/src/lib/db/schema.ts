@@ -21,6 +21,8 @@ export const agencies = pgTable("agencies", {
   platformHost: text("platform_host").notNull(),
   publicSiteUrl: text("public_site_url"),
   websiteEnabled: boolean("website_enabled").notNull().default(true),
+  /** Paid add-on: staff can edit the public website from the Website area. Switched on by Let Flow in the database. */
+  websiteEditorEnabled: boolean("website_editor_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -237,6 +239,8 @@ export const tenantApplications = pgTable("tenant_applications", {
   holdingDepositOutcome: text("holding_deposit_outcome"),
   holdingDepositOutcomeAt: date("holding_deposit_outcome_at"),
   holdingDepositNote: text("holding_deposit_note"),
+  /** Answers to the agency's own application questions: [{ id, label, answer }] */
+  customAnswers: jsonb("custom_answers").notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1386,4 +1390,28 @@ export const refurbProjects = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (table) => [index("idx_refurb_projects_property").on(table.propertyId)]
+);
+
+/** Public website content edited from the Website area: one draft and one live copy per agency. */
+export const websiteContent = pgTable("website_content", {
+  agencyId: text("agency_id").primaryKey().references(() => agencies.slug),
+  draft: jsonb("draft"),
+  published: jsonb("published"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  publishedBy: text("published_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text("updated_by"),
+});
+
+/** Every publish, newest kept for restore. */
+export const websiteVersions = pgTable(
+  "website_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    content: jsonb("content").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    publishedBy: text("published_by"),
+  },
+  (table) => [index("idx_website_versions_agency").on(table.agencyId, table.publishedAt)]
 );

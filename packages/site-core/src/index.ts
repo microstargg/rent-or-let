@@ -57,5 +57,8 @@ export const PUBLIC_API = {
   viewings: "/api/v1/public/viewings",
   applications: "/api/v1/public/applications",
   complaints: "/api/v1/public/complaints",
+  site: "/api/v1/public/site",
   revalidate: "/api/revalidate",
 } as const;
+
+export * from "./website";

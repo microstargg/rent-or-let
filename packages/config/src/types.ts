@@ -119,4 +119,6 @@ export interface TenantConfig {
     blue: string;
   };
   site: SiteContent;
+  /** Custom pages the agency added in the platform's Website area that sit in the menu. */
+  menuPages?: Array<{ slug: string; title: string }>;
 }

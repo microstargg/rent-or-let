@@ -12,8 +12,13 @@ import { CtaBanner } from "@/components/marketing/cta-banner";
 import { VeriLandlords } from "@/veri/landlords";
 import { getTenant } from "@/lib/tenant";
 import { isVeriAgency } from "@/lib/veri";
+import { withSeo } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return withSeo("landlords", await baseMetadata());
+}
+
+async function baseMetadata(): Promise<Metadata> {
   const { site } = await getTenant();
   return {
     title: "Landlord services",

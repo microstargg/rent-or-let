@@ -143,6 +143,11 @@ export async function SiteFooter() {
             <Link href="/contact" className={linkClass}>
               Contact
             </Link>
+            {(agency.config.menuPages ?? []).map((page) => (
+              <Link key={page.slug} href={`/${page.slug}`} className={linkClass}>
+                {page.title}
+              </Link>
+            ))}
           </nav>
         </div>
 

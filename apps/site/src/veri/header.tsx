@@ -16,7 +16,11 @@ const navLinks = [
 
 export function VeriHeader() {
   const pathname = usePathname();
-  const { name, site } = useTenant();
+  const { name, site, menuPages } = useTenant();
+  const links = [
+    ...navLinks,
+    ...(menuPages ?? []).map((page) => ({ href: `/${page.slug}`, label: page.title })),
+  ];
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -45,7 +49,7 @@ export function VeriHeader() {
         </Link>
 
         <nav aria-label="Main" className="v-nav">
-          {navLinks.map(({ href, label }) => {
+          {links.map(({ href, label }) => {
             const active = isActive(href);
             return (
               <Link
@@ -82,7 +86,7 @@ export function VeriHeader() {
             {pathname === "/" ? <Tick drawn /> : null}
             Home
           </Link>
-          {navLinks.map(({ href, label }) => (
+          {links.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
