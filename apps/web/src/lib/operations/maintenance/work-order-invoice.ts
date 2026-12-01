@@ -179,6 +179,20 @@ export async function postCompletedWorkOrderCost(wo: typeof workOrders.$inferSel
     occurredAt: workOrderOccurredAt(dueDate),
   });
 
+  if (ticket.refurbProjectId) {
+    const { coverJobFromFund } = await import("@/lib/refurb/projects");
+    await coverJobFromFund({
+      ticketRefurbProjectId: ticket.refurbProjectId,
+      branchId: wo.branchId,
+      landlordId: property.landlordId,
+      propertyId: property.id,
+      workOrderId: wo.id,
+      amount,
+      summary: ticket.summary,
+      occurredAt: workOrderOccurredAt(dueDate),
+    }).catch((err) => console.error("[refurb] fund cover failed", err));
+  }
+
   await db
     .update(workOrders)
     .set({ meta: { ...woMeta, cost_posted: true, invoice_id: invoice?.id ?? null } })

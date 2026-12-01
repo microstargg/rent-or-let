@@ -11,6 +11,9 @@ import { getLateFeeRules, getManagementFeePercent } from "@/lib/branch-settings"
 import { isSmsConfigured } from "@/lib/sms/send";
 import { cn } from "@/lib/utils";
 import { isOpenBankingEnabled } from "@/lib/bank-feed/enable-banking";
+import { AiSettingsCard } from "@/components/admin/ai-settings-card";
+import { isAiConfigured } from "@/lib/ai/client";
+import { aiDocumentReadingOn } from "@/lib/branch-settings";
 
 const SECTIONS = [
   { id: "agency", label: "Agency" },
@@ -98,6 +101,10 @@ export default async function AdminSettingsPage({
               </dl>
               <p className="mt-3 text-xs text-muted-foreground">Ask Let Flow support to change these.</p>
             </section>
+          )}
+
+          {section === "agency" && (
+            <AiSettingsCard initial={aiDocumentReadingOn(full?.settings ?? {})} configured={isAiConfigured()} />
           )}
 
           {section === "team" && (

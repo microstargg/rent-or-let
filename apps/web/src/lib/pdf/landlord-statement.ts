@@ -16,6 +16,12 @@ export interface LandlordStatementPropertyTotals {
   fees: number;
   costs: number;
   adjustments: number;
+  /** Moved into (negative) or out of (positive) the landlord's refurb fund. */
+  fund?: number;
+  /** Work the agency paid up front (positive). */
+  advance?: number;
+  /** Repaid to the agency from rent (negative). */
+  repaid?: number;
   net: number;
   count?: number;
   works: LandlordStatementWorkLine[];
@@ -26,6 +32,11 @@ export interface LandlordStatementTotals {
   fees?: number;
   costs?: number;
   adjustments?: number;
+  fund?: number;
+  advance?: number;
+  repaid?: number;
+  /** Still owed to the agency at the end of the period for work it paid up front. Not included in net. */
+  owedToAgency?: number;
   net?: number;
   count?: number;
   works?: LandlordStatementWorkLine[];
@@ -97,6 +108,9 @@ export function renderLandlordStatementPdf(input: LandlordStatementPdfInput): Ui
     row("Management fees", totals.fees),
     row("Maintenance / costs", totals.costs),
     row("Adjustments", totals.adjustments),
+    ...(totals.fund ? [row("Refurb fund (held for you)", totals.fund)] : []),
+    ...(totals.advance ? [row("Work paid up front by the agency", totals.advance)] : []),
+    ...(totals.repaid ? [row("Repaid to the agency from rent", totals.repaid)] : []),
     { kind: "rule" },
     row("Net due to landlord", totals.net, { bold: true }),
   ];
@@ -115,6 +129,9 @@ export function renderLandlordStatementPdf(input: LandlordStatementPdfInput): Ui
       }
     }
     if (property.adjustments) blocks.push(row("Adjustments", property.adjustments));
+    if (property.fund) blocks.push(row("Refurb fund (held for you)", property.fund));
+    if (property.advance) blocks.push(row("Work paid up front by the agency", property.advance));
+    if (property.repaid) blocks.push(row("Repaid to the agency from rent", property.repaid));
     blocks.push({ kind: "rule" });
     blocks.push(row("Property net", property.net, { bold: true }));
   }
@@ -137,6 +154,14 @@ export function renderLandlordStatementPdf(input: LandlordStatementPdfInput): Ui
     blocks.push({
       kind: "text",
       text: "Not included above. It is passed to you when the rent it covers falls due.",
+    });
+  }
+  if (totals.owedToAgency && totals.owedToAgency > 0) {
+    blocks.push({ kind: "spacer" });
+    blocks.push(row("Still owed to the agency for work paid up front", totals.owedToAgency));
+    blocks.push({
+      kind: "text",
+      text: "Repaid from your rent as agreed. No interest or fees are charged.",
     });
   }
   blocks.push({ kind: "spacer" });

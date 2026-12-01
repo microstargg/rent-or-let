@@ -32,6 +32,58 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-01",
+    date: "2026-12-01",
+    title: "Refurb projects, paying up front and quicker paperwork",
+    summary:
+      "Plan bigger work with a budget and the landlord's sign-off, let landlords build up a refurb fund from their rent, and fill in certificates and contractor costs from the document.",
+    sections: [
+      {
+        heading: "Refurbs",
+        items: [
+          {
+            title: "Refurb projects",
+            body: "Plan bigger work, like a new kitchen between tenants, with a scope, budget and finish date. Ask the landlord to approve it: they get an email and approve or decline in their portal (or record their answer yourself). Add each part as a job, and see what's quoted and spent against the budget. Jobs on an approved project within budget don't need a second approval.",
+            where: "Property page > Repairs tab > Refurb projects",
+          },
+          {
+            title: "Refurb fund",
+            body: "With the landlord's agreement, hold back a % or a fixed amount of each rent payment for work on that home, up to a cap. The money stays in the client account, shows on their statements and portal, and refurb projects can pay from it first. You can release it back to the landlord at any time. It's always the landlord's own money: the agency never lends.",
+            where: "Property page > Repairs tab > Refurb projects",
+          },
+          {
+            title: "Pay for work up front and get it back from rent",
+            body: "On a refurb project, tick \"Agency pays the contractors up front\" and choose how it's repaid: all the rent due to the landlord, or a set amount from each payment. The landlord sees and agrees these terms when they approve. Once the work is charged, each rent payment repays you automatically until it's cleared, with no interest or fees. Statements and the landlord portal show what's still owed, and the client account check allows for it. Pay the contractors from your office account, not the client account.",
+            where: "Property page > Repairs tab > Refurb projects",
+          },
+        ],
+      },
+      {
+        heading: "Paperwork",
+        items: [
+          {
+            title: "Read certificate dates for you",
+            body: "When you add a certificate with a file, press \"Read the dates for me\" and the type, dates, number and engineer are filled in. Check them, then save. If the document says unsatisfactory or the postcode doesn't match, you'll see a warning.",
+            where: "Compliance > Add certificate",
+            href: "/compliance",
+          },
+          {
+            title: "Read contractor quotes and invoices",
+            body: "On a repair, press \"Read amount\" next to a quote or invoice the contractor emailed in, then use the total as the job's quote or contractor cost.",
+            where: "Repair page > The problem > files",
+            href: "/tickets",
+          },
+          {
+            title: "Your choice on AI",
+            body: "Document reading uses AI only when someone presses the button, the AI provider can't train on your files, and nothing is saved until you check it. ID and Right to Rent documents are never sent. Turn it off for your agency in Settings.",
+            where: "Settings > Agency",
+            href: "/settings",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-30",
     date: "2026-11-30",
     title: "Repairs, portals and new time savers",
