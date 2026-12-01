@@ -33,6 +33,8 @@ export async function POST(request: Request) {
   const blob = await put(`website/${agency.slug}/${randomUUID()}.${ext}`, Buffer.from(bytes), {
     access: "public",
     contentType: sniffed,
+    // Always the public store, never the private one.
+    token: process.env.BLOB_READ_WRITE_TOKEN,
   });
   return NextResponse.json({ url: blob.url });
 }
