@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLandlordById } from "@/lib/db/queries";
@@ -36,6 +37,7 @@ const SERVICE_LEVEL: Record<string, string> = {
 };
 
 export default async function LandlordPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage();
   const { id } = await params;
   const landlord = await getLandlordById(id);
   if (!landlord) notFound();

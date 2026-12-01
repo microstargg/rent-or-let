@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -44,6 +45,7 @@ export default async function AdminTicketsPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
+  await requireStaffPage();
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const status = params.status ?? "open";

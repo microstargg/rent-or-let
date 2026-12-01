@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import { getDefaultBranch, listContractors } from "@/lib/db/queries";
 import { ContractorForm } from "@/components/admin/contractor-form";
 import { ContractorDeleteButton } from "@/components/admin/contractor-delete-button";
@@ -27,6 +28,7 @@ function checkText(l: CheckLine): string {
 }
 
 export default async function AdminContractorsPage() {
+  await requireStaffPage();
   const branch = await getDefaultBranch();
   const rows = branch ? await listContractors(branch.id) : [];
 

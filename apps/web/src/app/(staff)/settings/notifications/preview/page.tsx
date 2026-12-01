@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { AdminEmptyState, AdminPageHeader } from "@/components/admin/admin-page";
 import { buildDigest, loadDigestContext, renderDigest } from "@/lib/notifications/digest";
 
 /** Shows the signed-in person exactly what tomorrow's morning email would contain. */
 export default async function DigestPreviewPage() {
+  await requireStaffPage();
   const session = await requireStaffSession();
   if (!session) redirect("/login");
   const branch = await getDefaultBranch();

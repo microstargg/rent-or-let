@@ -33,7 +33,7 @@ export async function VeriHome({ tenant }: { tenant: TenantConfig }) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       {/* Hero: the headline is the brand promise; the slip beside the photo proves it. */}
       <section className="overflow-hidden">

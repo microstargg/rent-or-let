@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/admin-page";
 import { MarkUpdatesSeen } from "@/components/admin/updates-seen";
@@ -5,7 +6,8 @@ import { LATEST_UPDATE, PLATFORM_UPDATES, featureCount, formatUpdateDate } from 
 
 export const metadata = { title: "What's new" };
 
-export default function PlatformUpdatesPage() {
+export default async function PlatformUpdatesPage() {
+  await requireStaffPage();
   return (
     <div>
       {LATEST_UPDATE && <MarkUpdatesSeen id={LATEST_UPDATE.id} />}

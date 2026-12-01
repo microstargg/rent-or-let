@@ -32,6 +32,29 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-01d",
+    date: "2026-12-01",
+    title: "Security tightening",
+    summary: "Stronger checks on who can see staff screens, add admins and accept landlord invites.",
+    sections: [
+      {
+        heading: "What changed",
+        items: [
+          {
+            title: "Simpler landlord portal invites",
+            body: "Landlords now just sign in or create an account from their invite email, using the address you sent it to, and they're taken straight to their portal. Their account is only linked if the email matches.",
+          },
+          {
+            title: "Only admins can add admins",
+            body: "Staff can still invite colleagues, but only an admin can invite someone as an admin.",
+            where: "Settings > Team",
+            href: "/settings",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01c",
     date: "2026-12-01",
     title: "Edit your website from Let Flow",

@@ -1,58 +1,39 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
-import { useState, Suspense } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { getLandlordInviteByToken } from "@/lib/db/queries";
 
-function AcceptLandlordInviteInner() {
-  const params = useSearchParams();
-  const token = params.get("token") ?? "";
-  const [userId, setUserId] = useState("");
-  const [email, setEmail] = useState("");
-  const [result, setResult] = useState<string | null>(null);
-
-  async function complete() {
-    const res = await fetch("/api/landlord-invite/accept", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, user_id: userId, email }),
-    });
-    const data = await res.json();
-    setResult(res.ok ? "Accepted — go to /landlord-portal" : data.error ?? "Failed");
+export default async function AcceptLandlordInvitePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string }>;
+}) {
+  const { token } = await searchParams;
+  if (!token) {
+    return <p className="p-8 text-muted-foreground">Invalid invite link.</p>;
   }
 
+  const invite = await getLandlordInviteByToken(token);
+  if (!invite) {
+    return <p className="p-8 text-muted-foreground">This invite has expired or already been used.</p>;
+  }
+
+  const next = `/accept-landlord-invite/complete?token=${encodeURIComponent(token)}`;
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-2xl font-bold">Accept landlord invite</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Sign in first, then paste your auth user id and email to link the portal.
+    <div className="mx-auto max-w-md p-8">
+      <h1 className="text-2xl font-bold">Accept landlord portal invite</h1>
+      <p className="mt-2 text-muted-foreground">
+        Sign in or create an account with <strong>{invite.email}</strong> to open your landlord portal.
       </p>
       <div className="mt-6 space-y-3">
-        <input
-          className="w-full rounded border px-3 py-2"
-          placeholder="Auth user id"
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-        />
-        <input
-          className="w-full rounded border px-3 py-2"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <Button type="button" onClick={complete} disabled={!token || !userId || !email}>
-          Complete invite
+        <Button asChild className="w-full">
+          <Link href={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link>
         </Button>
-        {result && <p className="text-sm">{result}</p>}
+        <Button asChild variant="outline" className="w-full">
+          <Link href={`/sign-up?next=${encodeURIComponent(next)}&email=${encodeURIComponent(invite.email)}`}>
+            Create account
+          </Link>
+        </Button>
       </div>
     </div>
-  );
-}
-
-export default function AcceptLandlordInvitePage() {
-  return (
-    <Suspense>
-      <AcceptLandlordInviteInner />
-    </Suspense>
   );
 }

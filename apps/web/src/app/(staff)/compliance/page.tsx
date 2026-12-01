@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import {
   getDefaultBranch,
@@ -40,6 +41,7 @@ export default async function AdminCompliancePage({
 }: {
   searchParams: Promise<{ status?: string; type?: string; q?: string }>;
 }) {
+  await requireStaffPage();
   const sp = await searchParams;
   const show = SHOW.some((o) => o.value === sp.status) || sp.status === "all" ? sp.status! : "action";
   const typeFilter = sp.type ?? "";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDefaultBranch, listInspections, listTenancies } from "@/lib/db/queries";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
-import { requireStaffSession } from "@/lib/auth/server";
+import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { NewInspectionDialog } from "@/components/admin/new-inspection-dialog";
 import { AdminListToolbar } from "@/components/admin/admin-list-toolbar";
 import { displayPersonName } from "@/lib/person-name";
@@ -13,6 +13,7 @@ export default async function AdminInspectionsPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  await requireStaffPage();
   const { q: rawQ } = await searchParams;
   const q = (rawQ ?? "").trim().toLowerCase();
   const [branch, session] = await Promise.all([getDefaultBranch(), requireStaffSession()]);

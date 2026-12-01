@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import { listPortalSyncLogs, getDefaultBranch } from "@/lib/db/queries";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PortalSettings } from "@/components/admin/portal-settings";
@@ -9,6 +10,7 @@ import { formatDateTime } from "@/lib/utils";
 const PORTAL_NAME: Record<string, string> = { rightmove: "Rightmove", otm: "OnTheMarket", onthemarket: "OnTheMarket" };
 
 export default async function AdminPortalsPage() {
+  await requireStaffPage();
   const [allLogs, branch] = await Promise.all([listPortalSyncLogs(1000), getDefaultBranch()]);
   const logs = allLogs.slice(0, 50);
 

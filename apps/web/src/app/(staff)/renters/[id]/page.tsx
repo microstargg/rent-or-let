@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { rentPeriodLabel } from "@/lib/finance/rent-schedule";
 import { notFound } from "next/navigation";
@@ -26,6 +27,7 @@ function ukDate(iso: string | null | undefined) {
 }
 
 export default async function RenterProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage();
   const { id } = await params;
   const profile = await getRenterProfile(id);
   if (!profile) notFound();

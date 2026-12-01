@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getInspectionById } from "@/lib/db/queries";
@@ -12,6 +13,7 @@ export default async function AdminInspectionDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireStaffPage();
   const { id } = await params;
   const row = await getInspectionById(id);
   if (!row) notFound();

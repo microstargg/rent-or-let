@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import Link from "next/link";
 import { listComplaints, listAllProperties } from "@/lib/db/queries";
 import { listActivityForEntities } from "@/lib/db/queries/activity";
@@ -24,6 +25,7 @@ const TIMELINE_LABEL: Record<string, string> = {
 };
 
 export default async function AdminComplaintsPage() {
+  await requireStaffPage();
   const [rows, properties] = await Promise.all([listComplaints(), listAllProperties()]);
   const activity = await listActivityForEntities(rows.map((r) => r.complaint.id));
   const timelineFor = (id: string) => activity.filter((a) => a.entityId === id);

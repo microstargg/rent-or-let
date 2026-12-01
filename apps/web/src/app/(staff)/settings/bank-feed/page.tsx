@@ -1,3 +1,4 @@
+import { requireStaffPage } from "@/lib/auth/server";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +12,7 @@ import { isOpenBankingEnabled } from "@/lib/bank-feed/enable-banking";
 import { AdminEmptyState } from "@/components/admin/admin-page";
 
 export default async function BankFeedSetupPage() {
+  await requireStaffPage();
   if (!isOpenBankingEnabled()) notFound();
   const slug = await ensureAgency();
   const branch = await getDefaultBranch();

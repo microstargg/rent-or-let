@@ -26,12 +26,19 @@ const postSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { session, error } = await requireAdminApi();
   if (error) return error;
 
   const parsed = postSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ error: "Name and a valid email are required" }, { status: 400 });
+  }
+  // Only admins can add another admin, so staff can't promote themselves via an invite.
+  if (parsed.data.role === "admin") {
+    const me = session?.user?.id ? await getStaffProfileById(session.user.id) : null;
+    if (me?.role !== "admin") {
+      return NextResponse.json({ error: "Only admins can add an admin" }, { status: 403 });
+    }
   }
   const result = await addStaffMember(parsed.data);
   return NextResponse.json(result);
