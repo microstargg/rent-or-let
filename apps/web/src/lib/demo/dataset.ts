@@ -338,6 +338,8 @@ export function buildDemoDataset(today: Date = new Date()): DemoDataset {
     platform_host: "demo.letflow.app",
     public_site_url: null,
     website_enabled: false,
+    // So the Website editor can be tried on the demo (there is no demo public site to preview).
+    website_editor_enabled: true,
   });
 
   data.branches.push({
