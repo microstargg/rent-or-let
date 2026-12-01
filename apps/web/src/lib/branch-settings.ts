@@ -48,6 +48,11 @@ export interface BranchSettings {
   review_requests?: ReviewRequestSettings;
   /** Saved bulk message templates (Renters / Landlords > Message). */
   message_templates?: MessageTemplate[];
+  /**
+   * Read certificates and contractor quotes/invoices with AI when staff press "Read it".
+   * On unless the agency turns it off. ID and Right to Rent documents are never sent.
+   */
+  ai_document_reading?: boolean;
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
 }
@@ -72,6 +77,10 @@ export interface ClientAccountCheck {
   expected: number;
   difference: number;
   saved_at: string;
+}
+
+export function aiDocumentReadingOn(settings: BranchSettings): boolean {
+  return settings.ai_document_reading !== false;
 }
 
 export function parseBranchSettings(raw: unknown): BranchSettings {

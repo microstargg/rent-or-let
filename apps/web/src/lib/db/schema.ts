@@ -466,12 +466,15 @@ export const tickets = pgTable(
     locationArea: text("location_area"),
     isEmergency: boolean("is_emergency").notNull().default(false),
     hazard: jsonb("hazard"),
+    /** Set when the repair is part of a refurb project. */
+    refurbProjectId: uuid("refurb_project_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_tickets_branch_status").on(table.branchId, table.status),
     index("idx_tickets_property").on(table.propertyId),
+    index("idx_tickets_refurb").on(table.refurbProjectId),
   ]
 );
 
@@ -1351,4 +1354,36 @@ export const viewingSlots = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("idx_viewing_slots_property").on(table.propertyId, table.startsAt)]
+);
+
+/**
+ * A bigger piece of work on one home (between tenants, or a planned upgrade):
+ * scope, budget, landlord sign-off, and the repairs that carry it out.
+ */
+export const refurbProjects = pgTable(
+  "refurb_projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agencyId: text("agency_id").notNull().references(() => agencies.slug),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    propertyId: uuid("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    scope: text("scope"),
+    budget: numeric("budget", { precision: 12, scale: 2 }),
+    /** planning, awaiting_landlord, approved, declined, done, cancelled */
+    status: text("status").notNull().default("planning"),
+    /** Pay the jobs from the landlord's refurb fund for this home, as far as it goes. */
+    payFromFund: boolean("pay_from_fund").notNull().default(false),
+    targetDate: date("target_date"),
+    landlordDecision: jsonb("landlord_decision"),
+    meta: jsonb("meta").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [index("idx_refurb_projects_property").on(table.propertyId)]
 );

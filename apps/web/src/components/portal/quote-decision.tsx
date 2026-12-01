@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { decideOnQuote } from "@/app/landlord-portal/actions";
+import { decideOnQuote, decideOnRefurb } from "@/app/landlord-portal/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-export function QuoteDecision({ workOrderId }: { workOrderId: string }) {
+/** Approve or decline a quote (workOrderId) or a refurb plan (projectId). */
+export function QuoteDecision({ workOrderId, projectId }: { workOrderId?: string; projectId?: string }) {
+  const id = workOrderId ?? projectId ?? "";
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "declining">("idle");
   const [busy, setBusy] = useState(false);
@@ -17,13 +19,22 @@ export function QuoteDecision({ workOrderId }: { workOrderId: string }) {
   async function send(action: "approved" | "declined") {
     setBusy(true);
     setError(null);
-    const res = await decideOnQuote({ workOrderId, action, note: action === "declined" ? note : null });
+    const noteOrNull = action === "declined" ? note : null;
+    const res = projectId
+      ? await decideOnRefurb({ projectId, action, note: noteOrNull })
+      : await decideOnQuote({ workOrderId: id, action, note: noteOrNull });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
-    setDone(action === "approved" ? "Approved. We'll book the work in." : "Declined. Your agent will be in touch.");
+    setDone(
+      action === "approved"
+        ? projectId
+          ? "Approved. We'll get the work booked in."
+          : "Approved. We'll book the work in."
+        : "Declined. Your agent will be in touch."
+    );
     router.refresh();
   }
 
@@ -33,11 +44,11 @@ export function QuoteDecision({ workOrderId }: { workOrderId: string }) {
     <div className="space-y-2">
       {mode === "declining" && (
         <div>
-          <label htmlFor={`decline-${workOrderId}`} className="text-sm font-medium">
+          <label htmlFor={`decline-${id}`} className="text-sm font-medium">
             Why not? (optional)
           </label>
           <Textarea
-            id={`decline-${workOrderId}`}
+            id={`decline-${id}`}
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}

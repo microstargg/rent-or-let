@@ -135,7 +135,36 @@ export async function postRentReceivedToLandlord(data: {
     });
   }
 
-  return { rent: data.rentAmount, fee };
+  // The landlord's refurb fund for this home, if they've set one up. Never blocks the rent posting.
+  const { holdBackForRefurbFund } = await import("@/lib/refurb/projects");
+  const held = await holdBackForRefurbFund({
+    branchId: data.branchId,
+    landlordId: data.landlordId,
+    propertyId: data.propertyId,
+    tenancyId: data.tenancyId,
+    rentAmount: data.rentAmount,
+    paymentId: data.paymentId,
+    occurredAt: data.occurredAt,
+  }).catch((err) => {
+    console.error("[refurb] hold-back failed", err);
+    return 0;
+  });
+
+  // Repay work the agency paid up front for this landlord, on the terms they agreed.
+  const { recoverAgencyAdvances } = await import("@/lib/refurb/projects");
+  const repaid = await recoverAgencyAdvances({
+    branchId: data.branchId,
+    landlordId: data.landlordId,
+    tenancyId: data.tenancyId,
+    available: Math.round((data.rentAmount - fee - held) * 100) / 100,
+    paymentId: data.paymentId,
+    occurredAt: data.occurredAt,
+  }).catch((err) => {
+    console.error("[refurb] up-front repayment failed", err);
+    return 0;
+  });
+
+  return { rent: data.rentAmount, fee, held, repaid };
 }
 
 export async function postLandlordAdjustment(data: {
@@ -398,7 +427,11 @@ export async function generateLandlordStatements(
     const { totals: ledgerTotals, billedInvoiceIds } = await buildStatementTotalsFromLedger(landlordEntries);
     const held = heldForTenants.get(landlordId) ?? 0;
     // Shown as a note only: it is the tenants' money until the rent it covers falls due.
-    const totals = held > 0 ? { ...ledgerTotals, heldForTenants: held } : ledgerTotals;
+    const withHeld = held > 0 ? { ...ledgerTotals, heldForTenants: held } : ledgerTotals;
+    // Shown as a note: what the landlord still owes the agency for work it paid up front.
+    const { getOwedToAgency } = await import("@/lib/refurb/projects");
+    const owed = await getOwedToAgency(landlordId, new Date(`${to}T23:59:59.999Z`)).catch(() => 0);
+    const totals = owed > 0 ? { ...withHeld, owedToAgency: owed } : withHeld;
     const billed = new Set(billedInvoiceIds);
 
     const [stmt] = await db

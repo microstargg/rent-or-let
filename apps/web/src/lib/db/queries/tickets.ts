@@ -400,8 +400,13 @@ export async function updateWorkOrder(
     typeof existing.meta === "object" && existing.meta
       ? (existing.meta as Record<string, unknown>)
       : {};
-  const wasApproved =
+  let wasApproved =
     existing.status === "approved" || existingMeta.approved === true;
+  // Part of a refurb the landlord approved, and still within its budget: no second approval.
+  if (!wasApproved && estimate != null && estimate > threshold) {
+    const { refurbCoversQuote } = await import("@/lib/refurb/projects");
+    wasApproved = await refurbCoversQuote(existing.ticketId, existing.id, estimate).catch(() => false);
+  }
 
   if (
     nextStatus === "completed" &&
