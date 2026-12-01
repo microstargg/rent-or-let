@@ -564,6 +564,7 @@ export async function insertTenantApplication(data: {
   pets: boolean;
   petsDetails?: string | null;
   additionalInfo?: string | null;
+  customAnswers?: Array<{ id: string; label: string; answer: string }>;
 }) {
   await ensureAgency();
   const [application] = await db.insert(tenantApplications).values({
@@ -581,6 +582,7 @@ export async function insertTenantApplication(data: {
     pets: data.pets,
     petsDetails: data.petsDetails,
     additionalInfo: data.additionalInfo,
+    customAnswers: data.customAnswers ?? [],
     status: "submitted",
   }).returning({ id: tenantApplications.id });
   await notifyStaff("everyone", {

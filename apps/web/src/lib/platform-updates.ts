@@ -32,6 +32,31 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-01c",
+    date: "2026-12-01",
+    title: "Edit your website from Let Flow",
+    summary: "Agencies with a Let Flow website can now change its wording, add pages and set up the application form themselves.",
+    sections: [
+      {
+        heading: "For agencies with the Let Flow website package",
+        items: [
+          {
+            title: "Website editor",
+            body: "Change the homepage, landlords, tenants, about and contact pages, add your own pages built from sections like text, photos, steps and questions, and set your logo, colours and how pages show in Google. Changes save as a draft: press Preview to see them on your real site, and an admin presses Publish to make them live. The last 20 versions are kept if you need to go back.",
+            where: "Side menu > Website",
+            href: "/website",
+          },
+          {
+            title: "Your own application questions",
+            body: "Change the wording on the application form, switch off parts you don't need, and add up to 10 questions of your own. Answers show on each application under Extra questions.",
+            where: "Website > Application form",
+            href: "/website?tab=apply",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01b",
     date: "2026-12-01",
     title: "Easier to read colours, and Reports has moved",

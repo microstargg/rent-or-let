@@ -3,6 +3,7 @@ import { z } from "zod";
 import { bindAgencyFromRequest } from "@/lib/agency";
 import { publicCorsPreflight, withPublicCors } from "@/lib/public-cors";
 import { insertTenantApplication } from "@/lib/db/queries";
+import { getPublicSiteDocument } from "@/lib/db/queries/website";
 
 const applicationSchema = z.object({
   property_id: z.string().uuid().nullable().optional(),
@@ -18,7 +19,24 @@ const applicationSchema = z.object({
   pets: z.boolean().default(false),
   pets_details: z.string().nullable().optional(),
   additional_info: z.string().nullable().optional(),
+  /** Answers to the agency's own questions (Website editor › Application form). */
+  custom_answers: z
+    .array(z.object({ id: z.string().max(40), answer: z.string().max(4000) }))
+    .max(20)
+    .optional(),
 });
+
+/** Keep only answers to questions the agency actually published, labelled from its settings. */
+async function labelAnswers(answers: Array<{ id: string; answer: string }> | undefined) {
+  if (!answers?.length) return [];
+  const { document } = await getPublicSiteDocument("published");
+  const questions = document?.applyForm.questions ?? [];
+  return answers.flatMap((a) => {
+    const q = questions.find((x) => x.id === a.id);
+    const answer = a.answer.trim();
+    return q && answer ? [{ id: q.id, label: q.label, answer }] : [];
+  });
+}
 
 export async function OPTIONS(request: Request) {
   const agency = bindAgencyFromRequest(request);
@@ -46,6 +64,7 @@ export async function POST(request: Request) {
         pets: data.pets,
         petsDetails: data.pets_details ?? null,
         additionalInfo: data.additional_info ?? null,
+        customAnswers: await labelAnswers(data.custom_answers),
       });
     }
 

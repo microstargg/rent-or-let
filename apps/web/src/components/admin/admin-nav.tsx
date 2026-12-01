@@ -23,6 +23,7 @@ import {
   Camera,
   PawPrint,
   HardHat,
+  Globe,
 } from "lucide-react";
 import { SidebarNav, type SidebarNavSection } from "@/components/layout/sidebar-nav";
 
@@ -87,6 +88,14 @@ const navSections: SidebarNavSection[] = [
   },
 ];
 
-export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
-  return <SidebarNav sections={navSections} onNavigate={onNavigate} />;
+/** Shown only when Let Flow has switched on the website editor for this agency. */
+const websiteItem = { href: "/website", label: "Website", icon: Globe };
+
+export function AdminNav({ onNavigate, showWebsite }: { onNavigate?: () => void; showWebsite?: boolean }) {
+  const sections = showWebsite
+    ? navSections.map((section) =>
+        section.label === "Lettings" ? { ...section, items: [...section.items, websiteItem] } : section
+      )
+    : navSections;
+  return <SidebarNav sections={sections} onNavigate={onNavigate} />;
 }
