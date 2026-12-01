@@ -6,11 +6,14 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
 
 export function StatementCsvImport({
-  title = "Import bank statement (PDF or CSV)",
+  title,
   description,
+  pdfAllowed = false,
 }: {
   title?: string;
   description?: string;
+  /** PDFs are read with AI, so only when AI is on (it's off during the trial). */
+  pdfAllowed?: boolean;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -73,10 +76,12 @@ export function StatementCsvImport({
 
   return (
     <div className="rounded-xl border bg-card p-4 shadow-sm">
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="font-semibold">{title ?? (pdfAllowed ? "Import bank statement (PDF or CSV)" : "Import bank statement (CSV)")}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {description ??
-          "Upload the PDF statement from your bank, or a CSV / TSV export. PDFs are read automatically and can take up to a minute. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so overlapping date ranges are fine."}
+          (pdfAllowed
+            ? "Upload the PDF statement from your bank, or a CSV / TSV export. PDFs are read automatically and can take up to a minute. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so overlapping date ranges are fine."
+            : "Upload a CSV / TSV export from your online banking. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so overlapping date ranges are fine. Reading PDF statements uses AI, which is switched off during the trial.")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         A CSV needs <code>Date</code> and <code>Description</code> columns, plus either a signed{" "}
@@ -85,7 +90,7 @@ export function StatementCsvImport({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="file"
-          accept=".pdf,application/pdf,.csv,text/csv,.tsv,text/tab-separated-values"
+          accept={`${pdfAllowed ? ".pdf,application/pdf," : ""}.csv,text/csv,.tsv,text/tab-separated-values`}
           disabled={loading}
           onChange={(e) => {
             void onFile(e.target.files?.[0] ?? null);

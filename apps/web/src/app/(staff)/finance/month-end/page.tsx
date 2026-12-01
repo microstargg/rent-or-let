@@ -6,6 +6,7 @@ import { getClientAccountCheck } from "@/lib/db/queries/client-account";
 import { ClientAccountCheckForm } from "@/components/admin/client-account-check-form";
 import { FinanceSubnav } from "@/components/admin/finance-subnav";
 import { StatementCsvImport } from "@/components/admin/statement-csv-import";
+import { isAiConfigured } from "@/lib/ai/client";
 import { OpenBankingConnect } from "@/components/admin/open-banking-connect";
 import { ensureAgency } from "@/lib/db/agency-scope";
 import { getEnableBankingSetupStatus } from "@/lib/bank-feed/enable-banking-credentials";
@@ -268,7 +269,7 @@ export default async function MonthEndPage({
         done={imported && unpaidRent.length === 0}
         doneLabel="All received"
         todoLabel={imported ? `${unpaidRent.length} unpaid` : "Import statement"}
-        description="Upload the bank statement (PDF or CSV). Rent is matched to tenants by payment reference, and anything unpaid is listed below."
+        description="Upload the bank statement. Rent is matched to tenants by payment reference, and anything unpaid is listed below."
       >
         <p className="mb-3 text-sm">
           {lastBookedIso
@@ -296,11 +297,11 @@ export default async function MonthEndPage({
           <details className="rounded-xl border bg-card p-4 text-sm">
             <summary className="cursor-pointer font-medium text-primary">Upload a bank statement instead</summary>
             <div className="mt-3">
-              <StatementCsvImport title="Upload bank statement" />
+              <StatementCsvImport pdfAllowed={isAiConfigured()} title="Upload bank statement" />
             </div>
           </details>
         ) : (
-          <StatementCsvImport
+          <StatementCsvImport pdfAllowed={isAiConfigured()}
             title={openBankingEnabled ? "Or upload a bank statement" : "Upload bank statement"}
           />
         )}
@@ -400,7 +401,7 @@ export default async function MonthEndPage({
         }
         description="After paying, upload the statement again. Each payment out is matched to a landlord payout or contractor job; anything missing, a different amount or unexpected is listed here."
       >
-        <StatementCsvImport
+        <StatementCsvImport pdfAllowed={isAiConfigured()}
           title="Upload statement again"
           description="Export the same account again after you've paid. Lines from the first upload are skipped automatically."
         />

@@ -1,4 +1,5 @@
-import { put } from "@vercel/blob";
+import { sniffDocumentType } from "@/lib/storage/private-files";
+import { savePrivateDocument } from "@/lib/storage/uploads";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { agencyEq, ensureAgency } from "@/lib/db/agency-scope";
@@ -6,7 +7,6 @@ import { contractors, workOrders } from "@/lib/db/schema";
 import {
   addTicketMessage,
   approveWorkOrder,
-  attachDocumentToTicket,
   getTicketById,
   updateTicketStatus,
   updateWorkOrder,
@@ -53,7 +53,6 @@ async function saveAttachments(
   token: ReplyToken,
   opts: { invoiceLikely: boolean }
 ): Promise<{ photos: number; files: number }> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return { photos: 0, files: 0 };
   let downloaded: DownloadedAttachment[] = [];
   try {
     downloaded = await downloadAttachments(emailId, { maxBytes: MAX_ATTACHMENT_BYTES, maxFiles: 8 });
@@ -64,19 +63,18 @@ async function saveAttachments(
   let photos = 0;
   let files = 0;
   for (const a of downloaded) {
-    const isImage = a.contentType.startsWith("image/");
-    const ext = (a.filename.split(".").pop() || (isImage ? "jpg" : "pdf")).toLowerCase().replace(/[^a-z0-9]/g, "");
-    const blob = await put(`tickets/${token.ticketId}/email-${Date.now()}.${ext}`, Buffer.from(a.bytes), {
-      access: "public",
-      addRandomSuffix: true,
-      contentType: a.contentType,
-    });
-    await attachDocumentToTicket({
+    // Only PDFs and photos are kept, privately (see lib/storage/uploads).
+    const type = sniffDocumentType(a.bytes);
+    if (!type) continue;
+    const isImage = type.startsWith("image/");
+    await savePrivateDocument({
       branchId: token.branchId,
-      ticketId: token.ticketId,
-      url: blob.url,
-      filename: a.filename,
+      entityType: "ticket",
+      entityId: token.ticketId,
       kind: isImage ? "photo" : opts.invoiceLikely ? "invoice" : "document",
+      filename: a.filename,
+      bytes: a.bytes,
+      folder: `tickets/${token.ticketId}`,
     });
     if (isImage) photos += 1;
     else files += 1;

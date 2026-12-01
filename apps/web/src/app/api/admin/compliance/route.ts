@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { PRIVATE_FILE_MAX_BYTES } from "@/lib/storage/private-files";
+import { savePrivateDocument, UploadTypeError } from "@/lib/storage/uploads";
 import { z } from "zod";
-import { put } from "@vercel/blob";
 import { requireAdminApi } from "@/lib/api-auth";
 import {
   getDefaultBranch,
@@ -9,7 +10,6 @@ import {
   listComplianceItems,
   markComplianceServed,
   refreshComplianceStatuses,
-  createDocument,
 } from "@/lib/db/queries";
 import { parseJsonBody } from "@/lib/api-validation";
 import { mergeComplianceItemMeta } from "@/lib/db/queries/compliance";
@@ -50,36 +50,30 @@ export async function POST(request: Request) {
     const tenancyId = form.get("tenancy_id") ? String(form.get("tenancy_id")) : null;
     const file = form.get("file") as File | null;
 
-    if (!propertyId || !type) {
+    if (!/^[0-9a-f-]{36}$/i.test(propertyId) || !type) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
 
     let documentId: string | null = null;
     if (file && file.size > 0) {
-      const ext = file.name.split(".").pop() ?? "pdf";
-      const pathname = `compliance/${propertyId}/${Date.now()}.${ext}`;
-      let url: string;
-      if (process.env.BLOB_READ_WRITE_TOKEN) {
-        const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
-        url = blob.url;
-      } else {
-        const { writeFile, mkdir } = await import("fs/promises");
-        const { join } = await import("path");
-        const dir = join(process.cwd(), "public", "uploads", "compliance", propertyId);
-        await mkdir(dir, { recursive: true });
-        const filename = `${Date.now()}.${ext}`;
-        await writeFile(join(dir, filename), Buffer.from(await file.arrayBuffer()));
-        url = `/uploads/compliance/${propertyId}/${filename}`;
+      if (file.size > PRIVATE_FILE_MAX_BYTES) {
+        return NextResponse.json({ error: "That file is too big. The limit is 4 MB." }, { status: 413 });
       }
-      const doc = await createDocument({
-        branchId: branch.id,
-        entityType: "property",
-        entityId: propertyId,
-        kind: type,
-        url,
-        filename: file.name,
-      });
-      documentId = doc.id;
+      try {
+        const doc = await savePrivateDocument({
+          branchId: branch.id,
+          entityType: "property",
+          entityId: propertyId,
+          kind: type,
+          filename: file.name,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+          folder: `compliance/${propertyId}`,
+        });
+        documentId = doc.id;
+      } catch (err) {
+        if (err instanceof UploadTypeError) return NextResponse.json({ error: err.message }, { status: 400 });
+        throw err;
+      }
     }
 
     const item = await createComplianceItem({

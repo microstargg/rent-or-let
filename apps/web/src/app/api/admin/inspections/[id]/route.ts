@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { put } from "@vercel/blob";
+import { PRIVATE_FILE_MAX_BYTES } from "@/lib/storage/private-files";
+import { savePrivateDocument, UploadTypeError } from "@/lib/storage/uploads";
 import { requireAdminApi } from "@/lib/api-auth";
 import {
   getDefaultBranch,
   getInspectionById,
   saveInspectionReport,
   addInspectionPhoto,
-  createDocument,
 } from "@/lib/db/queries";
 import type { InspectionPhotoTarget } from "@/lib/db/queries/lifecycle";
 import { inspectionReportSchema } from "@/lib/inspections/report";
@@ -44,29 +44,25 @@ export async function PATCH(
       return NextResponse.json({ error: "Photos must be images" }, { status: 400 });
     }
     const target = parsePhotoTarget(form);
-    const ext = file.name.split(".").pop() ?? "jpg";
-    const pathname = `inspections/${id}/${Date.now()}.${ext}`;
-    let url: string;
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
-      url = blob.url;
-    } else {
-      const { writeFile, mkdir } = await import("fs/promises");
-      const { join } = await import("path");
-      const dir = join(process.cwd(), "public", "uploads", "inspections", id);
-      await mkdir(dir, { recursive: true });
-      const filename = `${Date.now()}.${ext}`;
-      await writeFile(join(dir, filename), Buffer.from(await file.arrayBuffer()));
-      url = `/uploads/inspections/${id}/${filename}`;
+    if (file.size > PRIVATE_FILE_MAX_BYTES) {
+      return NextResponse.json({ error: "That photo is too big. The limit is 4 MB." }, { status: 413 });
     }
-    const doc = await createDocument({
-      branchId: branch.id,
-      entityType: "inspection",
-      entityId: id,
-      kind: "photo",
-      url,
-      filename: file.name,
-    });
+    let doc;
+    try {
+      doc = await savePrivateDocument({
+        branchId: branch.id,
+        entityType: "inspection",
+        entityId: existing.inspection.id,
+        kind: "photo",
+        filename: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        folder: `inspections/${existing.inspection.id}`,
+      });
+    } catch (err) {
+      if (err instanceof UploadTypeError) return NextResponse.json({ error: err.message }, { status: 400 });
+      throw err;
+    }
+    const url = doc.url;
     const report = target ? await addInspectionPhoto(id, target, url) : null;
     return NextResponse.json({ ...doc, report });
   }

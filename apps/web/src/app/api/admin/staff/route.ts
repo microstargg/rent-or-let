@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getTenant } from "@repo/config/server";
 import { requireAdminApi } from "@/lib/api-auth";
+import { getAppUrl } from "@/lib/app-url";
+import { sendEmail } from "@/lib/email/send";
 import {
   addStaffMember,
   getStaffProfileById,
@@ -41,7 +44,17 @@ export async function POST(request: Request) {
     }
   }
   const result = await addStaffMember(parsed.data);
-  return NextResponse.json(result);
+  if (result.status !== "invited") return NextResponse.json(result);
+
+  const url = `${getAppUrl()}/accept-staff-invite?token=${result.token}`;
+  const agency = getTenant().name;
+  const sent = await sendEmail({
+    to: result.invite.email,
+    subject: `You've been invited to ${agency} on Let Flow`,
+    text: `Hi ${result.invite.fullName},\n\nYou've been invited to join ${agency} on Let Flow.\n\nOpen this link to accept. Sign in or create an account with this email address (${result.invite.email}):\n${url}\n\nThe link works once and expires in 7 days. If you weren't expecting this, you can ignore it.\n\n${agency}`,
+  });
+  const { token: _token, ...invite } = result.invite;
+  return NextResponse.json({ status: "invited", invite, inviteUrl: url, emailed: sent.ok });
 }
 
 /** Only admins can change roles or remove people. */

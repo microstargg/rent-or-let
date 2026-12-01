@@ -81,7 +81,11 @@ export function StaffTeamClient({
       setEmail("");
       setFullName("");
     } else if (data.status === "invited") {
-      setMessage("Invite saved. They get access the next time they sign in on this subdomain.");
+      setMessage(
+        data.emailed
+          ? `Invite emailed. The link works once and expires in 7 days. You can also send them this link: ${data.inviteUrl}`
+          : `Invite saved, but the email didn't send. Send them this link (it works once and expires in 7 days): ${data.inviteUrl}`
+      );
       setEmail("");
       setFullName("");
     }
@@ -146,7 +150,7 @@ export function StaffTeamClient({
             <li key={`invite:${row.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
                 <p className="font-medium">{row.fullName}</p>
-                <p className="break-all text-xs text-muted-foreground">{row.email} · invited, not signed in yet</p>
+                <p className="break-all text-xs text-muted-foreground">{row.email} · invited, not accepted yet</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">{row.role === "admin" ? "Admin" : "Staff"}</span>
@@ -198,7 +202,7 @@ export function StaffTeamClient({
         <Button type="button" size="sm" onClick={addMember} disabled={loading || !email || !fullName}>
           Add to this agency
         </Button>
-        {message && <p className="text-sm text-muted-foreground">{message}</p>}
+        {message && <p className="break-all text-sm text-muted-foreground">{message}</p>}
       </div>
     </section>
   );

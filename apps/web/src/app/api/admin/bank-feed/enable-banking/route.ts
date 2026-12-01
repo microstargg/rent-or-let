@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, requireAgencyAdminApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { ensureAgency } from "@/lib/db/agency-scope";
 import {
@@ -55,7 +55,7 @@ export async function GET() {
  * POST { action: "disconnect", id }      — revoke consent for that account's session
  */
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireAgencyAdminApi("connect a bank account");
   if (error) return error;
   const slug = await ensureAgency();
   const branch = await getDefaultBranch();

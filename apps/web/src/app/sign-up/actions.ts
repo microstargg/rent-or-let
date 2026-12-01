@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/redirect";
 
 export async function signUpWithEmail(
   _prev: { error: string } | null,
@@ -15,5 +16,6 @@ export async function signUpWithEmail(
 
   if (error) return { error: error.message || "Failed to create account" };
 
-  redirect("/login?registered=1");
+  const next = safeNextPath(String(formData.get("next") ?? ""));
+  redirect(next ? `/login?registered=1&next=${encodeURIComponent(next)}` : "/login?registered=1");
 }
