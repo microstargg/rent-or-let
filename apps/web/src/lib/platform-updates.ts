@@ -32,6 +32,31 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-02a",
+    date: "2026-12-02",
+    title: "Setup guide for admins",
+    summary: "A checklist on the dashboard that walks admins through getting the agency set up.",
+    sections: [
+      {
+        heading: "New",
+        items: [
+          {
+            title: "Set up your agency checklist",
+            body: "Admins now see a short checklist on the dashboard: check your agency details, invite your team, add your client account, set your default management fee, add your redress scheme, and add your first landlord and property. Each step ticks itself off once it's set up, and the checklist goes away when everything is done. You can hide it at any time and bring it back from Settings.",
+            where: "Dashboard",
+            href: "/",
+          },
+          {
+            title: "Admin invites explain the first steps",
+            body: "When you invite someone as an admin, their invite email now lists the setup steps so they know what to do once they've signed in.",
+            where: "Settings > Team",
+            href: "/settings?section=team",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01d",
     date: "2026-12-01",
     title: "Security tightening",

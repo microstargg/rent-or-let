@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { getDefaultBranch } from "@/lib/db/queries";
+import { getDefaultBranch, getStaffProfileById } from "@/lib/db/queries";
 import { listAssignableStaff } from "@/lib/db/queries/notifications";
 import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
 import { DASHBOARD_LIST_LIMIT, loadDashboard } from "@/lib/dashboard";
 import { getRentCheck } from "@/lib/db/queries/rent-check";
 import { londonToday } from "@/lib/finance/rent-schedule";
 import { RentCheckCard } from "@/components/admin/rent-check-card";
+import { SetupGuideCard } from "@/components/admin/setup-guide-card";
+import { loadSetupGuide } from "@/lib/setup-guide";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -174,7 +176,14 @@ export default async function AdminDashboardPage() {
   }
 
   const rentToday = londonToday(now);
-  const [d, rent] = await Promise.all([loadDashboard(branch.id, me, now), getRentCheck(branch.id, rentToday)]);
+  const [d, rent, profile] = await Promise.all([
+    loadDashboard(branch.id, me, now),
+    getRentCheck(branch.id, rentToday),
+    me ? getStaffProfileById(me) : null,
+  ]);
+  // Admins only: hidden once every step is done or an admin hides it.
+  const guide = profile?.role === "admin" ? await loadSetupGuide(branch.id) : null;
+  const showGuide = guide && !guide.complete && !guide.dismissed;
   const dueLabel = (date: Date | string, verb = "was") =>
     d.isToday(date) ? "Today" : `Overdue, ${verb} ${shortDate(date)}`;
 
@@ -342,6 +351,8 @@ export default async function AdminDashboardPage() {
   return (
     <div>
       {header}
+
+      {showGuide && <SetupGuideCard steps={guide.steps} />}
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Headline
