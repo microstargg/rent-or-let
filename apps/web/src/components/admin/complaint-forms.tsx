@@ -32,6 +32,7 @@ export function ComplaintLogForm({ properties }: { properties: { id: string; lab
         description: fd.get("description"),
         property_id: fd.get("property_id") || null,
         source: fd.get("source"),
+        category: fd.get("data_protection") ? "data_protection" : "general",
       }),
     });
     setLoading(false);
@@ -90,6 +91,16 @@ export function ComplaintLogForm({ properties }: { properties: { id: string; lab
           className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
       </div>
+      <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="data_protection" className="mt-0.5" />
+        <span>
+          It&apos;s about how we use or look after their personal data
+          <span className="block text-xs text-muted-foreground">
+            For example a data request we didn&apos;t answer, wrong details, or data sent to the wrong person. The law
+            says we must acknowledge these within 30 days.
+          </span>
+        </span>
+      </label>
       {error && <p className="text-sm text-red-600 sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
         <Button type="submit" disabled={loading}>
@@ -167,5 +178,29 @@ export function ComplaintResponseForm({ id }: { id: string }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Mark a complaint as being about personal data, or undo that. */
+export function ComplaintCategoryToggle({ id, category }: { id: string; category: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const isDataProtection = category === "data_protection";
+
+  async function toggle() {
+    setLoading(true);
+    await fetch(`/api/admin/complaints/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: isDataProtection ? "general" : "data_protection" }),
+    });
+    setLoading(false);
+    router.refresh();
+  }
+
+  return (
+    <Button type="button" size="sm" variant="ghost" onClick={toggle} disabled={loading}>
+      {isDataProtection ? "Not about personal data" : "About personal data"}
+    </Button>
   );
 }

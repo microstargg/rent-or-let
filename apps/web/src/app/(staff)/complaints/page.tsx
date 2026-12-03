@@ -3,7 +3,7 @@ import Link from "next/link";
 import { listComplaints, listAllProperties } from "@/lib/db/queries";
 import { listActivityForEntities } from "@/lib/db/queries/activity";
 import { ComplaintStatusSelect } from "@/components/admin/complaint-status-select";
-import { ComplaintLogForm, ComplaintResponseForm } from "@/components/admin/complaint-forms";
+import { ComplaintCategoryToggle, ComplaintLogForm, ComplaintResponseForm } from "@/components/admin/complaint-forms";
 import { AdminEntityDialog } from "@/components/admin/admin-entity-dialog";
 import { AdminEmptyState, AdminPageHeader, AdminSection } from "@/components/admin/admin-page";
 import { formatDateTime, formatDay, humanize } from "@/lib/utils";
@@ -22,6 +22,7 @@ const TIMELINE_LABEL: Record<string, string> = {
   "complaint.status": "Status",
   "complaint.response": "Response sent",
   "complaint.note": "Internal note",
+  "complaint.category": "Category",
 };
 
 export default async function AdminComplaintsPage() {
@@ -43,7 +44,14 @@ export default async function AdminComplaintsPage() {
       <div key={complaint.id} className="rounded-xl border bg-card p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-semibold">{complaint.subject}</h3>
+            <h3 className="font-semibold">
+              {complaint.subject}
+              {complaint.category === "data_protection" && (
+                <span className="ml-2 inline-block rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-medium text-violet-800">
+                  Data protection
+                </span>
+              )}
+            </h3>
             <p className="text-sm text-muted-foreground">
               {complaint.tenantName}
               {complaint.tenantEmail && (
@@ -78,6 +86,13 @@ export default async function AdminComplaintsPage() {
           </div>
         </div>
         <p className="mt-3 whitespace-pre-line text-sm">{complaint.description}</p>
+        {isOpen && complaint.category === "data_protection" && (
+          <p className="mt-2 rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-900">
+            Data protection complaint: by law, acknowledge it in writing within 30 days of{" "}
+            {formatDay(complaint.createdAt)}, look into it, and tell them the outcome. Your reply should mention they can
+            complain to the ICO if they&apos;re still unhappy.
+          </p>
+        )}
 
         <ol className="mt-3 space-y-2 border-l pl-4 text-sm">
           <li className="relative">
@@ -105,8 +120,9 @@ export default async function AdminComplaintsPage() {
               </li>
             ))}
         </ol>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-start gap-2">
           <ComplaintResponseForm id={complaint.id} />
+          <ComplaintCategoryToggle id={complaint.id} category={complaint.category} />
         </div>
       </div>
     );

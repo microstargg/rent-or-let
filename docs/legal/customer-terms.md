@@ -87,11 +87,16 @@ customer.
 
 ## 7. AI features
 
-7.1 Some features use artificial intelligence to draft listing descriptions and replies. AI
-output may be wrong, and your staff must review it before it is used or sent.
+7.1 Some features use artificial intelligence: drafting listing descriptions and repair replies,
+and reading certificates, contractor invoices and bank statement PDFs so staff do not have to
+type them in. AI output may be wrong, and your staff must check it before it is saved, used or
+sent.
 
-7.2 We use AI providers only on terms that stop them using Customer Data to train their models.
-They are listed as sub-processors in the DPA.
+7.2 AI features are off unless you turn them on, and an admin can turn document reading off at
+any time. We never send identity or Right to Rent documents to an AI provider.
+
+7.3 We use AI providers only on paid terms that stop them using Customer Data to train or
+improve their models. They are listed as sub-processors in the DPA.
 
 ## 8. Confidentiality
 

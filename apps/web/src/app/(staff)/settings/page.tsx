@@ -159,12 +159,19 @@ export default async function AdminSettingsPage({
           )}
 
           {section === "compliance" && (
-            <RegulatorySettingsClient
-              redressScheme={full?.settings.redress_scheme ?? null}
-              redressMemberNumber={full?.settings.redress_member_number ?? null}
-              requirePrsNumber={full?.settings.require_prs_number ?? false}
-              landlordComplianceEmails={full?.settings.landlord_compliance_emails ?? false}
-            />
+            <>
+              <RegulatorySettingsClient
+                redressScheme={full?.settings.redress_scheme ?? null}
+                redressMemberNumber={full?.settings.redress_member_number ?? null}
+                requirePrsNumber={full?.settings.require_prs_number ?? false}
+                landlordComplianceEmails={full?.settings.landlord_compliance_emails ?? false}
+              />
+              <LinkCard
+                href="/settings/data-requests"
+                title="Data requests"
+                text="Someone asked for a copy of their data, or for it to be deleted? Export or erase everything held about them."
+              />
+            </>
           )}
 
           {section === "connections" && (

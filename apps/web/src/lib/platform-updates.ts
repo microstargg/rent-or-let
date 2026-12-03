@@ -32,6 +32,41 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-04a",
+    date: "2026-12-04",
+    title: "Data requests and data protection complaints",
+    summary: "Export or erase everything held about one person, and flag complaints about personal data.",
+    sections: [
+      {
+        heading: "New",
+        items: [
+          {
+            title: "Data requests",
+            body: "When someone asks for a copy of their data, or for it to be deleted, search by their email to see everything held about them. Export it as a file to send with your reply, or erase what you don't need to keep. Records the law says you must keep, like tenancy and rent history, stay, and Let Flow tells you why so you can explain it in your reply. Admins only.",
+            where: "Settings > Compliance > Data requests",
+            href: "/settings/data-requests",
+          },
+          {
+            title: "Data protection complaints",
+            body: "Since June, the law says complaints about how you use someone's personal data must be acknowledged within 30 days. When you log a complaint, tick the data protection box, or mark an existing one, and it's labelled with a reminder of what to do.",
+            where: "Complaints",
+            href: "/complaints",
+          },
+        ],
+      },
+      {
+        heading: "Improved",
+        items: [
+          {
+            title: "Privacy notice on the portal",
+            body: "The privacy notice on your portal now shows the full notice: what you collect, why, who you share it with, how long you keep it, and how to complain. Tenants and landlords can read it even if your own website doesn't have one yet.",
+            where: "Sign-in page > Privacy",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-02a",
     date: "2026-12-02",
     title: "Setup guide for admins",
