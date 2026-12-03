@@ -4,6 +4,7 @@ import { getTenant } from "@repo/config/server";
 import { requireAdminApi } from "@/lib/api-auth";
 import { getAppUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/email/send";
+import { setupGuideEmailSteps } from "@/lib/setup-guide";
 import {
   addStaffMember,
   getStaffProfileById,
@@ -48,10 +49,14 @@ export async function POST(request: Request) {
 
   const url = `${getAppUrl()}/accept-staff-invite?token=${result.token}`;
   const agency = getTenant().name;
+  const isAdmin = parsed.data.role === "admin";
+  const setupGuide = isAdmin
+    ? `You're joining as an admin. Once you're in, your dashboard shows a short setup guide to get ${agency} ready:\n\n${setupGuideEmailSteps()}\n\nEach step ticks itself off when it's done, and you can hide the guide at any time.\n\n`
+    : "";
   const sent = await sendEmail({
     to: result.invite.email,
     subject: `You've been invited to ${agency} on Let Flow`,
-    text: `Hi ${result.invite.fullName},\n\nYou've been invited to join ${agency} on Let Flow.\n\nOpen this link to accept. Sign in or create an account with this email address (${result.invite.email}):\n${url}\n\nThe link works once and expires in 7 days. If you weren't expecting this, you can ignore it.\n\n${agency}`,
+    text: `Hi ${result.invite.fullName},\n\nYou've been invited to join ${agency} on Let Flow.\n\nOpen this link to accept. Sign in or create an account with this email address (${result.invite.email}):\n${url}\n\nThe link works once and expires in 7 days. If you weren't expecting this, you can ignore it.\n\n${setupGuide}${agency}`,
   });
   const { token: _token, ...invite } = result.invite;
   return NextResponse.json({ status: "invited", invite, inviteUrl: url, emailed: sent.ok });

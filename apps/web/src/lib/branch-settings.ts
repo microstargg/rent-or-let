@@ -53,6 +53,8 @@ export interface BranchSettings {
    * On unless the agency turns it off. ID and Right to Rent documents are never sent.
    */
   ai_document_reading?: boolean;
+  /** An admin hid the first-week setup guide on the dashboard. */
+  setup_guide_dismissed?: boolean;
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
 }

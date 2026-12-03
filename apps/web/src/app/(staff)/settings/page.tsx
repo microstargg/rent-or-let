@@ -14,6 +14,8 @@ import { isOpenBankingEnabled } from "@/lib/bank-feed/enable-banking";
 import { AiSettingsCard } from "@/components/admin/ai-settings-card";
 import { isAiConfigured } from "@/lib/ai/client";
 import { aiDocumentReadingOn } from "@/lib/branch-settings";
+import { ShowSetupGuideCard } from "@/components/admin/setup-guide-card";
+import { loadSetupGuide } from "@/lib/setup-guide";
 
 const SECTIONS = [
   { id: "agency", label: "Agency" },
@@ -52,6 +54,7 @@ export default async function AdminSettingsPage({
     listStaffInvites(),
     session?.user?.id ? getStaffProfileById(session.user.id) : null,
   ]);
+  const guide = section === "agency" && branch && me?.role === "admin" ? await loadSetupGuide(branch.id) : null;
 
   const agencyProps = {
     maintenanceInbox:
@@ -102,6 +105,10 @@ export default async function AdminSettingsPage({
               </dl>
               <p className="mt-3 text-xs text-muted-foreground">Ask Let Flow support to change these.</p>
             </section>
+          )}
+
+          {guide && !guide.hidden && guide.dismissed && !guide.complete && (
+            <ShowSetupGuideCard done={guide.done} total={guide.steps.length} />
           )}
 
           {section === "agency" && (
