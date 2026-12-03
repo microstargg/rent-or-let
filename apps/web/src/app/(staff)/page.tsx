@@ -183,7 +183,7 @@ export default async function AdminDashboardPage() {
   ]);
   // Admins only: hidden once every step is done or an admin hides it.
   const guide = profile?.role === "admin" ? await loadSetupGuide(branch.id) : null;
-  const showGuide = guide && !guide.complete && !guide.dismissed;
+  const showGuide = guide && !guide.hidden && !guide.complete && !guide.dismissed;
   const dueLabel = (date: Date | string, verb = "was") =>
     d.isToday(date) ? "Today" : `Overdue, ${verb} ${shortDate(date)}`;
 

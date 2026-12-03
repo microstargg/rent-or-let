@@ -1,4 +1,5 @@
 import type { BranchSettings } from "@/lib/branch-settings";
+import { inDemoAgency } from "@/lib/demo/server";
 import {
   countLandlords,
   countProperties,
@@ -114,6 +115,8 @@ export async function loadSetupGuide(branchId: string) {
   });
   const done = steps.filter((s) => s.done).length;
   return {
+    // Never on the public demo: it's reset nightly and visitors shouldn't see a setup to-do list.
+    hidden: inDemoAgency(),
     steps,
     done,
     complete: done === steps.length,

@@ -107,7 +107,7 @@ export default async function AdminSettingsPage({
             </section>
           )}
 
-          {guide && guide.dismissed && !guide.complete && (
+          {guide && !guide.hidden && guide.dismissed && !guide.complete && (
             <ShowSetupGuideCard done={guide.done} total={guide.steps.length} />
           )}
 
