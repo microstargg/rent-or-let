@@ -16,6 +16,7 @@ import {
   type InspectionRoom,
 } from "@/lib/inspections/report";
 import type { InspectionSync, PhotoTarget } from "./use-inspection-sync";
+import { ItemCard } from "./item-card";
 import { appendNote, BottomBar, MicButton, PhotoButtons, PhotoStrip, ProgressRing, SyncLine } from "./parts";
 
 export function roomStats(room: InspectionRoom) {
@@ -234,6 +235,8 @@ export function RoomView({
   sync,
   index,
   baseline,
+  phrases,
+  openItem,
   onBack,
   onOpenItem,
   onNextRoom,
@@ -243,8 +246,10 @@ export function RoomView({
   sync: InspectionSync;
   index: number;
   baseline?: InspectionRoom;
+  phrases: string[];
+  openItem: number | null;
   onBack: () => void;
-  onOpenItem: (element: number) => void;
+  onOpenItem: (element: number | null) => void;
   onNextRoom: () => void;
   onCamera: (target: PhotoTarget, title: string) => void;
   onOpenPhoto: (target: PhotoTarget, url: string) => void;
@@ -312,42 +317,30 @@ export function RoomView({
       </section>
 
       <ul className="space-y-2">
-        {room.elements.map((el, ei) => {
-          const prev = baseline?.elements.find((b) => b.name === el.name);
-          const bad = el.checked && ["poor", "damaged", "missing"].includes(el.condition);
-          return (
-            <li key={ei}>
-              <button
-                type="button"
-                onClick={() => onOpenItem(ei)}
-                className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left hover:bg-muted/40"
-              >
-                <span
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full ${!el.checked ? "border-2 border-muted-foreground/40" : bad ? "bg-red-700" : el.condition === "fair" ? "bg-amber-600" : "bg-green-600"}`}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{el.name}</span>
-                  <span className={`block truncate text-xs ${bad ? "font-medium text-red-700" : "text-muted-foreground"}`}>
-                    {el.checked
-                      ? [CONDITION_LABELS[el.condition], el.cleanliness ? CLEANLINESS_LABELS[el.cleanliness] : null, el.notes || null]
-                          .filter(Boolean)
-                          .join(" · ")
-                      : prev
-                        ? `Not checked · was ${CONDITION_LABELS[prev.condition].toLowerCase()}`
-                        : "Not checked"}
-                  </span>
-                </span>
-                {el.photoUrls.length + sync.pendingFor({ kind: "element", room: index, element: ei }).length > 0 && (
-                  <Pill tone="blue">
-                    <Camera className="mr-0.5 inline h-3 w-3 align-[-2px]" />
-                    {el.photoUrls.length + sync.pendingFor({ kind: "element", room: index, element: ei }).length}
-                  </Pill>
-                )}
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </button>
-            </li>
-          );
-        })}
+        {room.elements.map((el, ei) => (
+          <ItemCard
+            key={ei}
+            sync={sync}
+            room={index}
+            element={ei}
+            baseline={baseline?.elements.find((b) => b.name === el.name)}
+            phrases={phrases}
+            open={openItem === ei}
+            isLast={ei === room.elements.length - 1}
+            onToggle={() => onOpenItem(openItem === ei ? null : ei)}
+            onDone={() => {
+              const after = room.elements.findIndex((e, i) => i > ei && !e.checked);
+              onOpenItem(after >= 0 ? after : ei + 1 < room.elements.length ? ei + 1 : null);
+            }}
+            onCamera={onCamera}
+            onOpenPhoto={onOpenPhoto}
+            onRemove={() => {
+              if (!window.confirm("Remove this item and its photos?")) return;
+              setRoom((r) => ({ ...r, elements: r.elements.filter((_, i) => i !== ei) }));
+              onOpenItem(null);
+            }}
+          />
+        ))}
         <li>
           <button
             type="button"

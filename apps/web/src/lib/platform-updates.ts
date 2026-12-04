@@ -42,7 +42,7 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
         items: [
           {
             title: "Room by room, one item at a time",
-            body: "Pick a room, tap an item, choose its condition and cleanliness, add photos and notes, then Save and go to the next item. \"Rest all good\" marks every unchecked item in a room as Good in one tap.",
+            body: "Pick a room, tap an item, choose its condition and cleanliness, add photos and notes, then tap Done to move to the next item. Items open in place, so you never lose sight of the room. \"Rest all good\" marks every unchecked item in a room as Good in one tap.",
             where: "Inspections > open an inspection",
             href: "/inspections",
           },
