@@ -364,6 +364,8 @@ export async function runDueSchedules(branchId: string, now = new Date()) {
           contractorId: s.contractorId,
           assigneeStaffId: s.assigneeStaffId,
           status: s.contractorId ? "assigned" : "draft",
+          // No contractor but a member of staff: they're doing it themselves.
+          doer: s.contractorId ? "contractor" : "staff",
         });
       }
     }

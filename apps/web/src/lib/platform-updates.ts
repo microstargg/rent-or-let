@@ -32,6 +32,54 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-04b",
+    date: "2026-12-04",
+    title: "Simpler tickets and jobs",
+    summary: "Tickets say what's wrong; jobs say who's fixing it. The Jobs page now works on your phone, and every contractor job gets checked before it closes.",
+    sections: [
+      {
+        heading: "Jobs, on your phone",
+        items: [
+          {
+            title: "Mine, Everyone and Not assigned",
+            body: "The Jobs page lists your jobs and tasks in order: To check, Needs sorting, Today, Coming up and Waiting. Tap a job for a short screen with a map link, the tenant's number, the problem and its photos.",
+            where: "Jobs",
+            href: "/jobs/board",
+          },
+          {
+            title: "Staff or contractor",
+            body: "When you give out a job, choose a member of staff to do it, or a contractor. A contractor job always has someone in the office overseeing it. Staff mark their own jobs done with a note and a photo.",
+          },
+          {
+            title: "Check before it closes",
+            body: "When a contractor replies that the job is done, it moves to To check for whoever is overseeing it, and shows in their morning email. Look at the photos and invoice, then tap Checked, or Not done to send it back to the contractor.",
+          },
+        ],
+      },
+      {
+        heading: "Tickets",
+        items: [
+          {
+            title: "Status takes care of itself",
+            body: "A ticket is Open, In progress, To check or Closed, worked out from its jobs. It closes on its own when the last job is done, and the tenant gets a \"fixed\" email. If they reply, the ticket reopens.",
+            where: "Tickets",
+            href: "/tickets",
+          },
+          {
+            title: "See what needs you",
+            body: "The Tickets list starts on Needs you, and shows each ticket's next step and where it came from (tenant portal, phone, inspection, planned work).",
+            where: "Tickets",
+            href: "/tickets",
+          },
+          {
+            title: "Ticket and job in one go",
+            body: "When you log a phone call as a new ticket, tick \"Give out the job now\" to send it to a contractor or a member of staff straight away.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-04a",
     date: "2026-12-04",
     title: "Inspections rebuilt for your phone",

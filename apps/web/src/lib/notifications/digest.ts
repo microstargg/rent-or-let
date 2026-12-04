@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { jobStage } from "@/lib/maintenance/job-stage";
 import { getTenant } from "@repo/config/server";
 import { db } from "@/lib/db";
 import { agencyEq, ensureAgency } from "@/lib/db/agency-scope";
@@ -49,6 +50,8 @@ export async function loadDigestContext(branchId: string) {
         assigneeStaffId: workOrders.assigneeStaffId,
         scheduledFor: workOrders.scheduledFor,
         status: workOrders.status,
+        contractorId: workOrders.contractorId,
+        meta: workOrders.meta,
         summary: tickets.summary,
         address: properties.displayAddress,
       })
@@ -147,8 +150,25 @@ export function buildDigest(ctx: DigestContext, person: StaffRecipient | null, n
   const counts: string[] = [];
 
   if (person) {
+    const toCheck = ctx.jobs.filter((j) => j.assigneeStaffId === person.id && jobStage(j) === "to_check");
+    if (toCheck.length) {
+      sections.push({
+        title: "Jobs to check",
+        items: toCheck.map((j) => ({
+          label: j.summary,
+          detail: `${j.address} · contractor says it's done`,
+          href: `${appUrl}/jobs/${j.id}`,
+        })),
+      });
+      counts.push(`${toCheck.length} job${toCheck.length === 1 ? "" : "s"} to check`);
+    }
+
     const myJobs = ctx.jobs.filter(
-      (j) => j.assigneeStaffId === person.id && j.scheduledFor && londonDateKey(j.scheduledFor) <= today
+      (j) =>
+        j.assigneeStaffId === person.id &&
+        jobStage(j) !== "to_check" &&
+        j.scheduledFor &&
+        londonDateKey(j.scheduledFor) <= today
     );
     if (myJobs.length) {
       sections.push({
@@ -158,7 +178,7 @@ export function buildDigest(ctx: DigestContext, person: StaffRecipient | null, n
           return {
             label: j.summary,
             detail: `${j.address} · ${day === today ? "Today" : `Overdue, was ${shortDate(j.scheduledFor!)}`}`,
-            href: `${appUrl}/jobs/board?view=mine`,
+            href: `${appUrl}/jobs/${j.id}`,
           };
         }),
       });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TICKET_STATUS_PUBLIC_LABEL, ticketStatusTone } from "@/lib/maintenance/job-stage";
 import { notFound } from "next/navigation";
 import { getTicketForRenter, listTicketMessages } from "@/lib/db/queries";
 import { requireRenterSession } from "@/lib/auth/server";
@@ -27,7 +28,7 @@ export default async function PortalTicketDetailPage({
       </Link>
       <h1 className="mt-4 text-3xl font-bold">{ticket.summary}</h1>
       <div className="mt-2">
-        <StatusBadge status={ticket.status} />
+        <StatusBadge status={TICKET_STATUS_PUBLIC_LABEL[ticket.status] ?? ticket.status} tone={ticketStatusTone(ticket.status)} />
       </div>
       {ticket.description && <p className="mt-4 text-sm">{ticket.description}</p>}
 

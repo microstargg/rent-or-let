@@ -8,6 +8,7 @@ import {
   addTicketMessage,
   approveWorkOrder,
   getTicketById,
+  syncTicketStatus,
   updateTicketStatus,
   updateWorkOrder,
 } from "@/lib/db/queries/tickets";
@@ -124,9 +125,12 @@ export async function handleRepairReply(
       channel: "email",
       body: bodyForThread + senderLabel,
     });
+    // A reply to "it's fixed" means it isn't: reopen the ticket.
+    const reopened = trusted && ticket.ticket.status === "completed";
+    if (reopened) await updateTicketStatus(ticket.ticket.id, "open");
     await tellStaff(token.ticketId, {
       type: "email_reply",
-      title: `Tenant replied: ${ticket.ticket.summary}`,
+      title: `${reopened ? "Reopened, tenant replied" : "Tenant replied"}: ${ticket.ticket.summary}`,
       body: `${ticket.propertyAddress}: ${newText.slice(0, 140)}`,
       href,
       dedupeKey: `email:${email.id}`,
@@ -271,11 +275,12 @@ export async function handleRepairReply(
     await mergeWorkOrderMeta(wo.id, {
       contractor_response: { action: "done", at: now, amount: reply.amount, via: "email" },
     });
+    await syncTicketStatus(token.ticketId);
     await tellStaff(token.ticketId, {
       type: "email_reply",
-      title: `Job done, please check: ${ticket.ticket.summary}`,
+      title: `To check: ${ticket.ticket.summary}`,
       body: `${job.contractorName ?? "The contractor"} says it's finished${reply.amount != null ? `, invoice ${money(reply.amount)}` : ""}. Check it and mark it complete.`,
-      href,
+      href: `/jobs/${wo.id}`,
       dedupeKey: `email:${email.id}`,
     });
     await confirm([
@@ -308,9 +313,6 @@ export async function handleRepairReply(
         via: "email",
       },
     });
-    if (reply.visitAt && (ticket.ticket.status === "new" || ticket.ticket.status === "triaged")) {
-      await updateTicketStatus(ticket.ticket.id, "scheduled");
-    }
     if (reply.visitAt && !blockedForApproval) {
       await emailTenantVisitBooked(ticket.ticket.id, reply.visitAt, reply.visitTimeGiven, job.contractorName).catch((err) =>
         console.error("[inbound] tenant visit email failed", err)
