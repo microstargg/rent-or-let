@@ -2,6 +2,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import { privateDocumentId, readPrivateDocumentUrl } from "@/lib/storage/uploads";
 import { parseInspectionReport } from "@/lib/inspections/report";
+import { parseSignoff } from "@/lib/inspections/signoff";
 import { readJpeg, type PdfImage } from "./simple-pdf";
 
 const MAX_PHOTOS = 200;
@@ -23,6 +24,11 @@ function reportPhotoUrls(meta: unknown): string[] {
       ...r.elements.flatMap((e) => withMarked(e.photoUrls, e.photoNotes)),
     ]),
   ];
+  const signoff = parseSignoff(meta);
+  urls.push(
+    ...signoff.signatures.flatMap((sig) => (sig.imageUrl ? [sig.imageUrl] : [])),
+    ...signoff.comments.filter((c) => c.decision === "accepted").flatMap((c) => c.photoUrls)
+  );
   return [...new Set(urls)].slice(0, MAX_PHOTOS);
 }
 

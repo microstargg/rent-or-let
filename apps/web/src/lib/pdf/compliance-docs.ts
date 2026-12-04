@@ -9,6 +9,7 @@ import {
   parseInspectionReport,
 } from "@/lib/inspections/report";
 import { withMarked } from "./inspection-photos";
+import { parseSignoff, signoffLabel, signoffStatus } from "@/lib/inspections/signoff";
 import { compareReports } from "@/lib/inspections/compare";
 import { contentDispositionAttachment } from "./landlord-statement";
 
@@ -148,6 +149,37 @@ export function renderInspectionPdf(input: {
       });
       pushPhotos(withMarked(el.photoUrls, el.photoNotes));
       captions(el.photoUrls, el.photoNotes);
+    }
+  }
+
+  const signoff = parseSignoff(input.meta);
+  const accepted = signoff.comments.filter((c) => c.decision === "accepted");
+  if (accepted.length) {
+    blocks.push({ kind: "heading", text: "Tenant comments accepted into this report" });
+    for (const c of accepted) {
+      blocks.push({
+        kind: "text",
+        text: `${c.room ? `${c.room}${c.element ? `: ${c.element}` : ""}. ` : ""}${c.text} (${c.name}, ${formatWhen(c.createdAt)})${c.reply ? ` Agent: ${c.reply}` : ""}`,
+      });
+      pushPhotos(c.photoUrls);
+    }
+  }
+  if (signoff.signatures.length || signoff.review) {
+    blocks.push({ kind: "heading", text: "Sign-off" });
+    blocks.push({ kind: "text", text: signoffLabel(signoffStatus(signoff)) });
+    if (signoff.review) {
+      blocks.push({
+        kind: "text",
+        text: `Sent to ${signoff.review.sentTo.map((t) => t.name).join(", ") || "the tenants"} on ${formatWhen(signoff.review.sentAt)} with ${Math.round((new Date(signoff.review.deadline).getTime() - new Date(signoff.review.sentAt).getTime()) / 86_400_000)} days to comment.`,
+      });
+    }
+    for (const sig of signoff.signatures) {
+      blocks.push({
+        kind: "row",
+        label: `${sig.name} (${sig.role})`,
+        value: `${formatWhen(sig.signedAt)}${sig.method === "portal" ? ", tenant portal" : ", on the day"}`,
+      });
+      if (sig.imageUrl) pushPhotos([sig.imageUrl]);
     }
   }
 

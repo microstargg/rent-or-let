@@ -39,6 +39,7 @@ const portals = {
           { href: "/portal", label: "Dashboard", icon: LayoutDashboard, match: "exact" },
           { href: "/portal/rent", label: "Rent", icon: Receipt },
           { href: "/portal/tickets", label: "Maintenance", icon: Wrench },
+          { href: "/portal/inspections", label: "Inspection reports", icon: Camera },
           { href: "/portal/pets", label: "Pets", icon: PawPrint },
         ],
       },
