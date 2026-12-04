@@ -1,4 +1,5 @@
 import { requireStaffPage } from "@/lib/auth/server";
+import { TICKET_STATUS_LABEL, ticketStatusTone } from "@/lib/maintenance/job-stage";
 import Link from "next/link";
 import { rentShortSuffix } from "@/lib/finance/rent-schedule";
 import { notFound } from "next/navigation";
@@ -480,7 +481,7 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
   );
 
   const ticketTable = (rows: typeof overview.openTickets) => (
-    <AdminTable headers={["Repair", "Reported", "Priority", "Status"]}>
+    <AdminTable headers={["Ticket", "Reported", "Priority", "Status"]}>
       {rows.map((t) => (
         <tr key={t.id}>
           <td className="px-4 py-3">
@@ -493,7 +494,7 @@ export default async function EditPropertyPage({ params, searchParams }: EditPro
             {t.isEmergency ? <StatusBadge status="emergency" tone="danger" /> : t.priority ? pretty(t.priority) : "Normal"}
           </td>
           <td className="px-4 py-3">
-            <StatusBadge status={t.status} />
+            <StatusBadge status={TICKET_STATUS_LABEL[t.status] ?? t.status} tone={ticketStatusTone(t.status)} />
           </td>
         </tr>
       ))}

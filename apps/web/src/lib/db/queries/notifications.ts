@@ -290,7 +290,7 @@ export async function notifyJobAssigned(
       type: "job_assigned",
       title: `Job assigned to you: ${job.summary}`,
       body: `${job.address}${when}`,
-      href: "/jobs/board?view=mine",
+      href: `/jobs/${workOrderId}`,
       dedupeKey: `job-assigned:${workOrderId}:${assigneeStaffId}`,
     },
     { instantEmail: true, skipStaffId: actorStaffId }

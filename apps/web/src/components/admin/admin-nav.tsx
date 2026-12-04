@@ -72,7 +72,7 @@ const navSections: SidebarNavSection[] = [
     label: "Operations",
     items: [
       { href: "/tickets", label: "Tickets", icon: Wrench },
-      { href: "/jobs/board", label: "Jobs board", icon: ClipboardList },
+      { href: "/jobs/board", label: "Jobs", icon: ClipboardList },
       { href: "/contractors", label: "Contractors", icon: HardHat },
       { href: "/inspections", label: "Inspections", icon: Camera },
       { href: "/complaints", label: "Complaints", icon: AlertCircle },
