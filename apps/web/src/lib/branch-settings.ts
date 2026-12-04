@@ -55,6 +55,8 @@ export interface BranchSettings {
   ai_document_reading?: boolean;
   /** An admin hid the first-week setup guide on the dashboard. */
   setup_guide_dismissed?: boolean;
+  /** Quick-note phrases offered on inspection items. Unset means the built-in list. */
+  inspection_phrases?: string[];
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
 }
@@ -148,4 +150,10 @@ export function getClientAccountDetails(settings: BranchSettings): {
         ? settings.client_account_number
         : null,
   };
+}
+
+/** Quick-note phrases for inspections: the agency's own list, else the built-in one. */
+export function getInspectionPhrases(settings: BranchSettings, fallback: string[]): string[] {
+  const own = settings.inspection_phrases?.map((p) => p.trim()).filter(Boolean);
+  return own && own.length ? own : fallback;
 }

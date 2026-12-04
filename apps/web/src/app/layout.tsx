@@ -6,6 +6,7 @@ import { DemoBanner } from "@/components/demo/demo-banner";
 import { isDemoAgencySlug } from "@/lib/demo/constants";
 import { bindRequestAgency } from "@/lib/agency";
 import { getAppUrl } from "@/lib/app-url";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker";
 import "./globals.css";
 import "./agency-themes.css";
 
@@ -52,6 +53,7 @@ export default async function RootLayout({
           {isDemoAgencySlug(agency.slug) && <DemoBanner />}
           <main className="min-h-screen">{children}</main>
           <CookieConsent />
+          <ServiceWorkerRegister />
         </TenantProvider>
       </body>
     </html>

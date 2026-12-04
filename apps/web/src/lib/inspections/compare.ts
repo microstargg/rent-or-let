@@ -6,7 +6,7 @@ import { ELEMENT_CONDITIONS, parseInspectionReport, type InspectionReport } from
  * a deposit scheme asks for when deductions are disputed.
  */
 
-const RANK: Record<string, number> = { excellent: 4, good: 3, fair: 2, poor: 1, missing: 0 };
+const RANK: Record<string, number> = { excellent: 4, good: 4, fair: 3, poor: 2, damaged: 1, missing: 0 };
 
 export interface ConditionChange {
   room: string;
@@ -56,7 +56,7 @@ export function compareReports(baselineMeta: unknown, currentMeta: unknown): Rep
         afterPhotos: el.photoUrls ?? [],
       };
       if (!prev) {
-        if (el.condition === "poor" || el.condition === "missing" || el.notes) out.added.push(change);
+        if (el.condition === "poor" || el.condition === "damaged" || el.condition === "missing" || el.notes) out.added.push(change);
         else out.unchanged++;
       } else if (change.steps < 0) out.worse.push(change);
       else if (change.steps > 0) out.better.push(change);
@@ -73,5 +73,5 @@ export function compareReports(baselineMeta: unknown, currentMeta: unknown): Rep
 
 export function conditionLabel(c: string | null): string {
   if (!c) return "not recorded";
-  return (ELEMENT_CONDITIONS as readonly string[]).includes(c) ? c : c.replaceAll("_", " ");
+  return (ELEMENT_CONDITIONS as readonly string[]).includes(c) ? c : c === "excellent" ? "good" : c.replaceAll("_", " ");
 }

@@ -59,6 +59,7 @@ const patchSchema = z.object({
   landlord_compliance_emails: z.boolean().optional(),
   ai_document_reading: z.boolean().optional(),
   setup_guide_dismissed: z.boolean().optional(),
+  inspection_phrases: z.array(z.string().trim().min(1).max(60)).max(60).optional(),
   review_requests: z
     .object({
       enabled: z.boolean(),
@@ -116,6 +117,9 @@ export async function PATCH(request: Request) {
     }),
     ...(body.ai_document_reading !== undefined && { ai_document_reading: body.ai_document_reading }),
     ...(body.setup_guide_dismissed !== undefined && { setup_guide_dismissed: body.setup_guide_dismissed }),
+    ...(body.inspection_phrases !== undefined && {
+      inspection_phrases: body.inspection_phrases.length ? [...new Set(body.inspection_phrases)] : undefined,
+    }),
     ...(body.review_requests !== undefined && {
       review_requests: { ...body.review_requests, enabled: body.review_requests.enabled && Boolean(body.review_requests.url) },
     }),

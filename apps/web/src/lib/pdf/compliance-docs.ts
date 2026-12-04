@@ -1,6 +1,6 @@
 import { buildStyledPdf, paragraphBlocks, type PdfBlock, type PdfImage } from "./simple-pdf";
 import { getTenant } from "@repo/config/server";
-import { parseInspectionReport } from "@/lib/inspections/report";
+import { CLEANLINESS_LABELS, parseInspectionReport } from "@/lib/inspections/report";
 import { compareReports } from "@/lib/inspections/compare";
 import { contentDispositionAttachment } from "./landlord-statement";
 
@@ -92,9 +92,10 @@ export function renderInspectionPdf(input: {
     const prevRoom = compareReport?.rooms.find((r) => r.name === room.name);
     for (const el of room.elements) {
       const prev = prevRoom?.elements.find((e) => e.name === el.name);
-      const value = prev
-        ? `${el.condition} (was ${prev.condition})`
-        : el.condition;
+      const now = el.checked
+        ? `${el.condition}${el.cleanliness ? `, ${CLEANLINESS_LABELS[el.cleanliness].toLowerCase()}` : ""}`
+        : "not checked";
+      const value = prev ? `${now} (was ${prev.condition})` : now;
       blocks.push({
         kind: "row",
         label: el.notes ? `${el.name} — ${el.notes}` : el.name,

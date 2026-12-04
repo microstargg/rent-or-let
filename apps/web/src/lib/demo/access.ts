@@ -14,7 +14,8 @@ export function isDemoAccessExempt(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||
     pathname === "/apple-icon.svg" ||
-    pathname === "/manifest.webmanifest"
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js"
   );
 }
 

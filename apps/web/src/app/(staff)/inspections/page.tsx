@@ -7,6 +7,8 @@ import { AdminListToolbar } from "@/components/admin/admin-list-toolbar";
 import { displayPersonName } from "@/lib/person-name";
 import { AdminEmptyState, AdminPageHeader, AdminSection, AdminTable } from "@/components/admin/admin-page";
 import { formatDateTime, formatDay, humanize } from "@/lib/utils";
+import { SaveOfflineButton } from "@/components/inspections/save-offline-button";
+import { parseInspectionReport } from "@/lib/inspections/report";
 
 export default async function AdminInspectionsPage({
   searchParams,
@@ -45,6 +47,21 @@ export default async function AdminInspectionsPage({
     .sort((a, b) => b.inspection.completedAt!.getTime() - a.inspection.completedAt!.getTime());
 
   const who = (meta: unknown) => staffName((meta as { inspector_staff_id?: unknown } | null)?.inspector_staff_id);
+  const me = session?.user.id ?? null;
+  const inspectorOf = (meta: unknown) => (meta as { inspector_staff_id?: unknown } | null)?.inspector_staff_id;
+  // Phone view: my visits (or nobody's) that are overdue or in the next 7 days.
+  const soon = upcoming
+    .filter((r) => {
+      const at = r.inspection.scheduledAt?.getTime();
+      const mine = !inspectorOf(r.inspection.meta) || inspectorOf(r.inspection.meta) === me;
+      return mine && at != null && at < now + 7 * 86_400_000;
+    })
+    .slice(0, 12);
+  const progress = (meta: unknown) => {
+    const report = parseInspectionReport(meta);
+    const done = report.rooms.filter((room) => room.done).length;
+    return report.rooms.length ? `${done} of ${report.rooms.length} rooms` : "Not started";
+  };
 
   return (
     <div>
@@ -53,6 +70,36 @@ export default async function AdminInspectionsPage({
         description="Room-by-room check-in, interim and check-out reports."
         actions={<NewInspectionDialog tenancies={tenancyOptions} staff={staff} currentStaffId={session?.user.id ?? null} />}
       />
+
+      {soon.length > 0 && !q && (
+        <AdminSection title="Your visits" description="Overdue and the next 7 days, yours or not yet assigned.">
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {soon.map(({ inspection, propertyAddress }) => {
+              const overdue = inspection.scheduledAt ? inspection.scheduledAt.getTime() < now : false;
+              return (
+                <li key={inspection.id}>
+                  <Link
+                    href={`/inspections/${inspection.id}`}
+                    className="flex min-h-20 flex-col justify-center rounded-xl border bg-card px-4 py-3 hover:bg-muted/40"
+                  >
+                    <span className="font-semibold">{propertyAddress}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {humanize(inspection.type)} · {progress(inspection.meta)}
+                    </span>
+                    <span className={`text-sm ${overdue ? "font-medium text-red-700" : "text-muted-foreground"}`}>
+                      {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : ""}
+                      {overdue ? " · overdue" : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3">
+            <SaveOfflineButton ids={soon.map((r) => r.inspection.id)} />
+          </div>
+        </AdminSection>
+      )}
 
       <div className="mt-6">
         <AdminListToolbar searchPlaceholder="Search by address" />
