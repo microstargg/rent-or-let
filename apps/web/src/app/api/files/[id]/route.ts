@@ -8,6 +8,7 @@ import { getActiveTenancyForRenter, getTicketForRenter } from "@/lib/db/queries"
 import { tenantCanOpenDocument } from "@/lib/portal/tenant-documents";
 import { privateFileResponse, readPrivateFile } from "@/lib/storage/private-files";
 import { getPrivateDocument } from "@/lib/storage/uploads";
+import { getInspectionForRenter } from "@/lib/db/queries/inspection-signoff";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,10 @@ async function mayOpen(doc: { id: string; entityType: string; entityId: string }
     const { renterId, branchId } = renter.profile.profile;
     if (doc.entityType === "ticket") {
       return Boolean(await getTicketForRenter(doc.entityId, branchId, renterId));
+    }
+    if (doc.entityType === "inspection") {
+      // Photos on a report shared with this tenant for review.
+      return Boolean(await getInspectionForRenter(doc.entityId, renterId));
     }
     const tenancy = await getActiveTenancyForRenter(renterId, branchId);
     return Boolean(tenancy && (await tenantCanOpenDocument(doc.id, tenancy)));

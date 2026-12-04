@@ -7,6 +7,8 @@ import { InspectionComparison } from "@/components/admin/inspection-comparison";
 import { compareReports } from "@/lib/inspections/compare";
 import { DEFAULT_INSPECTION_PHRASES, parseBaselineReport } from "@/lib/inspections/report";
 import { getInspectionPhrases } from "@/lib/branch-settings";
+import { parseSignoff } from "@/lib/inspections/signoff";
+import { listTenancyContacts } from "@/lib/db/queries/tenancy";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,7 @@ export default async function AdminInspectionDetailPage({
   if (!row) notFound();
   const branch = await getBranchWithSettings(row.inspection.branchId);
   const phrases = getInspectionPhrases(branch?.settings ?? {}, DEFAULT_INSPECTION_PHRASES);
+  const contacts = row.inspection.tenancyId ? (await listTenancyContacts(row.inspection.tenancyId)).contacts : [];
 
   // Checkout and interim visits: show what changed since the check-in.
   let comparison: ReturnType<typeof compareReports> | null = null;
@@ -59,6 +62,10 @@ export default async function AdminInspectionDetailPage({
           completed={Boolean(row.inspection.completedAt)}
           renderedAt={Date.now()}
           phrases={phrases}
+          type={row.inspection.type}
+          signoff={parseSignoff(row.inspection.meta)}
+          tenants={contacts.map((c) => ({ renterId: c.renterId, name: c.fullName }))}
+          hasTenancy={Boolean(row.inspection.tenancyId)}
           comparison={
             comparison ? (
               <details className="rounded-xl border">

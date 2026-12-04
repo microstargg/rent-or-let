@@ -10,6 +10,8 @@ import { MetersView, RoomList, RoomView } from "./views";
 import { FinishView } from "./finish-view";
 import { IssuesPanel } from "./issues-panel";
 import { KeysAndAlarms } from "./keys-alarms";
+import { SignoffPanel, type SignoffTenant } from "./signoff-panel";
+import type { InspectionSignoff } from "@/lib/inspections/signoff";
 
 type Screen = { view: "rooms" } | { view: "room"; room: number } | { view: "meters" } | { view: "finish" };
 type Overlay =
@@ -39,6 +41,10 @@ export function InspectionApp({
   renderedAt,
   phrases,
   comparison,
+  type,
+  signoff,
+  tenants,
+  hasTenancy,
 }: {
   inspectionId: string;
   initialMeta: unknown;
@@ -48,6 +54,10 @@ export function InspectionApp({
   renderedAt: number;
   phrases: string[];
   comparison?: React.ReactNode;
+  type: string;
+  signoff: InspectionSignoff;
+  tenants: SignoffTenant[];
+  hasTenancy: boolean;
 }) {
   const sync = useInspectionSync({
     inspectionId,
@@ -176,6 +186,15 @@ export function InspectionApp({
           onOpenRoom={(i) => go({ view: "room", room: i })}
         >
           <IssuesPanel sync={sync} inspectionId={inspectionId} onOpenItem={(room, element) => overlay({ kind: "item", room, element })} />
+          <SignoffPanel
+            sync={sync}
+            inspectionId={inspectionId}
+            initial={signoff}
+            tenants={tenants}
+            hasTenancy={hasTenancy}
+            isCheckOut={type === "move_out"}
+            completed={completed}
+          />
         </FinishView>
       )}
 

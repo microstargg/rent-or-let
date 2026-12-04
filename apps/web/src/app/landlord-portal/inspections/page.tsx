@@ -3,6 +3,8 @@ import { listInspectionsForLandlord } from "@/lib/db/queries";
 import { AdminEmptyState, AdminPageHeader, StatusBadge } from "@/components/admin/admin-page";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
+import { flaggedItems, parseInspectionReport } from "@/lib/inspections/report";
+import { parseSignoff, signoffLabel, signoffStatus } from "@/lib/inspections/signoff";
 
 export default async function LandlordInspectionsPage() {
   const ctx = await requireLandlordSession();
@@ -28,11 +30,24 @@ export default async function LandlordInspectionsPage() {
                 tone={inspection.completedAt ? "success" : "warning"}
               />
             </div>
-            {inspection.completedAt && (
-              <Button asChild size="sm" variant="outline" className="mt-3">
-                <a href={`/api/inspections/${inspection.id}/pdf`}>Download report</a>
-              </Button>
-            )}
+            {inspection.completedAt && (() => {
+              const report = parseInspectionReport(inspection.meta);
+              const issues = flaggedItems(report).filter((f) => f.flag.type !== "note");
+              const signoff = parseSignoff(inspection.meta);
+              const shared = signoff.review || signoff.signatures.length;
+              return (
+                <>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {issues.length ? `${issues.length} issue${issues.length === 1 ? "" : "s"} found` : "No issues flagged"}
+                    {issues.some((i) => i.flag.ticketId) ? " · repairs raised" : ""}
+                    {shared ? ` · ${signoffLabel(signoffStatus(signoff))}` : ""}
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="mt-3">
+                    <a href={`/api/inspections/${inspection.id}/pdf`}>Download report</a>
+                  </Button>
+                </>
+              );
+            })()}
           </div>
         ))}
         {!rows.length && (
