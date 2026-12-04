@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Privacy Notice",
 };
 
-const LAST_UPDATED = "30 October 2026";
+const LAST_UPDATED = "3 December 2026";
 
 export default async function PrivacyPage() {
   const { site: siteContent, name, id } = await getTenant();
@@ -116,7 +116,17 @@ export default async function PrivacyPage() {
       <p>
         We do not use your data for marketing unless you ask us to, and we do not sell it. We do not
         make decisions about you by automated means alone. Our team may use software tools,
-        including AI-assisted drafting, but a person reviews the result.
+        including AI-assisted drafting and reading of certificates and invoices, but a person
+        reviews the result. Identity and Right to Rent documents are never sent to AI tools.
+      </p>
+      <p>
+        We contact you by email, phone and, where we have your mobile number, text message about
+        your enquiry, application or tenancy, for example viewing confirmations, rent reminders
+        and repair appointments.
+      </p>
+      <p>
+        Copies of identity and Right to Rent documents are stored privately and seen only by our
+        staff.
       </p>
 
       <h2>Who we share it with</h2>
@@ -130,8 +140,8 @@ export default async function PrivacyPage() {
         <li>HMRC, the police or other authorities where we are legally required to</li>
         <li>
           Service providers who run systems for us, such as our property management software
-          (LetFlow), website hosting, email delivery and payment processing. They only act on our
-          instructions.
+          (LetFlow) and its hosting, database, email, text message and payment providers. They
+          only act on our instructions, under written contracts.
         </li>
       </ul>
 
@@ -169,8 +179,13 @@ export default async function PrivacyPage() {
         Email <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a> to make a request. We will
         reply within one month. There is usually no charge.
       </p>
+
+      <h2>Complaints about your data</h2>
       <p>
-        If you are unhappy with how we have handled your data, please tell us first. You can also
+        If you are unhappy with how we have handled your data, please tell us first by emailing{" "}
+        <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>
+        {contact.phone ? ` or calling ${contact.phone}` : null}. We will acknowledge your complaint
+        within 30 days, look into it, and tell you the outcome. You can also
         complain to the Information Commissioner&apos;s Office at 
         <a href="https://ico.org.uk/make-a-complaint/" rel="noopener noreferrer" target="_blank">
           ico.org.uk
