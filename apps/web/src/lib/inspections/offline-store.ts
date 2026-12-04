@@ -68,7 +68,30 @@ export async function listPendingPhotos(inspectionId: string): Promise<StoredPho
   return (rows ?? []).sort((a, b) => a.createdAt - b.createdAt);
 }
 
-const draftKey = (inspectionId: string) => `inspection-draft:${inspectionId}`;
+/** Every photo still waiting to upload on this phone, for all inspections. */
+export async function listAllPendingPhotos(): Promise<StoredPhoto[]> {
+  const rows = await withStore<StoredPhoto[]>("readonly", (s) => s.getAll());
+  return (rows ?? []).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+const DRAFT_PREFIX = "inspection-draft:";
+const draftKey = (inspectionId: string) => `${DRAFT_PREFIX}${inspectionId}`;
+
+/** Inspections with edits on this phone that the server hasn't got yet. */
+export function listUnsyncedDraftIds(): string[] {
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(DRAFT_PREFIX)) continue;
+      const id = key.slice(DRAFT_PREFIX.length);
+      if (loadDraft(id)?.synced === false) ids.push(id);
+    }
+  } catch {
+    // storage blocked
+  }
+  return ids;
+}
 
 export interface LocalCopy<T> {
   /** When this copy was written (ms). */
