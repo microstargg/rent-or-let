@@ -57,6 +57,12 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             href: "/inspections",
           },
           {
+            title: "Nothing left behind on the phone",
+            body: "If work hasn't reached the office yet, a yellow banner shows on every page and the app keeps sending it whenever it's open. The Inspections list shows when each visit was last saved, so the office can see a walk-round is in progress.",
+            where: "Inspections",
+            href: "/inspections",
+          },
+          {
             title: "Meters, keys and alarms",
             body: "Record meter readings, keys handed over, and smoke and carbon monoxide alarm tests in one place.",
           },

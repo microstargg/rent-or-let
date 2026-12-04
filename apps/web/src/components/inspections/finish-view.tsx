@@ -114,10 +114,16 @@ export function FinishView({
           <button
             type="button"
             onClick={complete}
-            disabled={sync.saveState === "saving" || sync.uploadsBusy || !sync.online}
+            disabled={sync.saveState === "saving" || sync.uploadsBusy || sync.failedCount > 0 || !sync.online}
             className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {!sync.online ? "Complete when back online" : sync.uploadsBusy ? "Waiting for photos…" : "Complete inspection"}
+            {!sync.online
+              ? "Complete when back online"
+              : sync.uploadsBusy
+                ? "Waiting for photos…"
+                : sync.failedCount
+                  ? "Retry failed photos first"
+                  : "Complete inspection"}
           </button>
         ) : (
           <span className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-green-50 text-sm font-semibold text-green-800">

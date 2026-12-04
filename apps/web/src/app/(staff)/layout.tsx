@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth, requireStaffSession, requireLandlordSession } from "@/lib/auth/server";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { PendingInspectionSync } from "@/components/inspections/pending-inspection-sync";
 import { ensureAgencyMembershipSchema, ensureJobInvoiceSchema } from "@/lib/db/ensure-schema";
 import { isWebsiteEditorEnabled } from "@/lib/db/queries/website";
 
@@ -30,6 +31,7 @@ export default async function AdminLayout({
 
   return (
     <AdminShell email={session.user.email} showWebsite={showWebsite}>
+      <PendingInspectionSync />
       {children}
     </AdminShell>
   );

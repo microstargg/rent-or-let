@@ -63,6 +63,11 @@ export default async function AdminInspectionsPage({
     return report.rooms.length ? `${done} of ${report.rooms.length} rooms` : "Not started";
   };
 
+  const lastSaved = (meta: unknown) => {
+    const at = meta && typeof meta === "object" ? (meta as Record<string, unknown>).last_saved_at : null;
+    return typeof at === "string" ? new Date(at) : null;
+  };
+
   return (
     <div>
       <AdminPageHeader
@@ -85,6 +90,7 @@ export default async function AdminInspectionsPage({
                     <span className="font-semibold">{propertyAddress}</span>
                     <span className="text-sm text-muted-foreground">
                       {humanize(inspection.type)} · {progress(inspection.meta)}
+                      {lastSaved(inspection.meta) ? ` · last saved ${formatDateTime(lastSaved(inspection.meta)!)}` : ""}
                     </span>
                     <span className={`text-sm ${overdue ? "font-medium text-red-700" : "text-muted-foreground"}`}>
                       {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : ""}
@@ -117,7 +123,12 @@ export default async function AdminInspectionsPage({
                       {propertyAddress}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{humanize(inspection.type)}</td>
+                  <td className="px-4 py-3">
+                    {humanize(inspection.type)}
+                    {lastSaved(inspection.meta) && (
+                      <span className="block text-xs text-muted-foreground">Started · last saved {formatDateTime(lastSaved(inspection.meta)!)}</span>
+                    )}
+                  </td>
                   <td className={`whitespace-nowrap px-4 py-3 ${overdue ? "font-medium text-red-700" : ""}`}>
                     {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : <span className="text-muted-foreground">Not booked</span>}
                     {overdue && <span className="block text-xs">Overdue</span>}

@@ -114,6 +114,8 @@ export function useInspectionSync({
   const [online, setOnline] = useState(true);
   const [restored, setRestored] = useState(false);
 
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
   const latest = useRef<InspectionDraft>({ report, notes, summary });
   latest.current = { report, notes, summary };
   // Bumped on every edit so a save that finishes after a newer edit doesn't mark it saved.
@@ -203,6 +205,26 @@ export function useInspectionSync({
       window.removeEventListener("offline", down);
     };
   }, []);
+
+  // A save that failed with signal (one bar, a server blip) tries again every 10 seconds.
+  useEffect(() => {
+    if (saveState !== "error" || !dirty || !online) return;
+    const timer = setTimeout(() => void save(), 10_000);
+    return () => clearTimeout(timer);
+  }, [saveState, dirty, online, save]);
+
+  // Coming back to the app (phone unlocked, switched back): send anything waiting.
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      setOnline(navigator.onLine);
+      if (!navigator.onLine) return;
+      setQueue((q) => q.map((x) => (x.status === "failed" ? { ...x, status: "waiting", attempts: 0 } : x)));
+      if (dirtyRef.current) void save();
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [save]);
 
   useEffect(() => {
     if (!dirty && !queue.length) return;

@@ -270,7 +270,7 @@ export async function saveInspectionReport(
   const [row] = await db
     .update(inspections)
     .set({
-      meta: { ...meta, report: data.report },
+      meta: { ...meta, report: data.report, last_saved_at: new Date().toISOString() },
       notes: data.notes ?? existing.inspection.notes,
       summary: data.summary ?? existing.inspection.summary,
       ...(data.complete ? { completedAt: new Date() } : {}),
