@@ -135,7 +135,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   ];
 
   return (
-    <div className="mx-auto max-w-xl pb-28 md:pb-8">
+    <div className="mx-auto max-w-xl pb-28 md:pb-8 lg:max-w-5xl">
       <Link href="/jobs/board" className="text-sm text-muted-foreground hover:text-foreground">
         ← Jobs
       </Link>
@@ -172,6 +172,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </div>
       )}
 
+      {/* Phone: one column. Desktop: details on the left, what to do on the right. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+      <div className="min-w-0">
       <dl className="mt-4 divide-y rounded-xl border bg-card text-sm">
         {facts.map((f) => (
           <div key={f.label} className="flex gap-3 px-4 py-2.5">
@@ -222,6 +225,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         )}
       </section>
 
+      </div>
+      <div className="lg:sticky lg:top-4">
       <JobScreenActions
         ticketId={ticket.id}
         jobId={wo.id}
@@ -241,7 +246,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         }))}
       />
 
-      <p className="mt-6 text-center text-sm">
+      </div>
+      </div>
+
+      <p className="mt-6 text-center text-sm lg:text-left">
         <Link href={`/tickets/${ticket.id}`} className="font-medium text-primary hover:underline">
           Open full ticket ›
         </Link>

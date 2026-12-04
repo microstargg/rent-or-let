@@ -12,6 +12,10 @@ import { listUpcomingSchedules } from "@/lib/maintenance/schedules";
 import { RoutineInspectionsButton } from "@/components/admin/routine-inspections-button";
 import { JOB_STAGE_LABEL, isOpenJobStatus, jobStage, type JobStage } from "@/lib/maintenance/job-stage";
 
+/** On a desktop each row lines up as a table: avatar, job, property, who, when, status. */
+const ROW_GRID =
+  "lg:grid lg:grid-cols-[2.25rem_minmax(0,2.2fr)_minmax(0,1.8fr)_minmax(0,1.4fr)_minmax(0,1fr)_8rem] lg:gap-4";
+
 type Group = "to_check" | "sort" | "today" | "coming" | "waiting";
 
 const GROUPS: { key: Group; title: string; hint: string }[] = [
@@ -52,6 +56,9 @@ interface JobItem {
   whoInitials: string;
   contractor: boolean;
   line: string;
+  whoCol: string;
+  overseer: string | null;
+  whenCol: string | null;
   urgent: boolean;
   overdue: boolean;
   assignee: string | null;
@@ -136,6 +143,9 @@ export default async function JobsBoardPage({
         whoInitials: isStaff ? (who === "You" ? "You" : initials(who)) : initials(contractorName ?? "?"),
         contractor: !isStaff,
         line: parts.join(" · "),
+        whoCol: who,
+        overseer: !isStaff ? (workOrder.assigneeStaffId === me ? "You" : assignee) : null,
+        whenCol: workOrder.scheduledFor ? timeText(workOrder.scheduledFor) : null,
         urgent: ticketEmergency || ticketPriority === "urgent" || ticketPriority === "high",
         overdue: Boolean(day && day < today),
         assignee: workOrder.assigneeStaffId,
@@ -191,7 +201,7 @@ export default async function JobsBoardPage({
   ];
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl lg:max-w-none">
       <AdminPageHeader
         title="Jobs"
         description={
@@ -211,7 +221,8 @@ export default async function JobsBoardPage({
 
       {view !== "planned" && (
         <>
-          <nav aria-label="Whose jobs" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+          <div className="lg:mt-4 lg:flex lg:items-start lg:gap-3">
+          <nav aria-label="Whose jobs" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 lg:mt-0 lg:w-[30rem] lg:shrink-0">
             {tabs.map((t) => (
               <Link
                 key={t.key}
@@ -228,7 +239,7 @@ export default async function JobsBoardPage({
             ))}
           </nav>
 
-          <details className="mt-3">
+          <details className="mt-3 lg:mt-1 lg:min-w-0 lg:flex-1">
             <summary
               className={cn(
                 "inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border px-3 text-sm",
@@ -279,9 +290,18 @@ export default async function JobsBoardPage({
               </div>
             </form>
           </details>
+          </div>
 
           {shown.length ? (
             <div className="mt-4 space-y-5">
+              <div aria-hidden className={cn(ROW_GRID, "hidden px-3 text-xs font-medium text-muted-foreground lg:grid")}>
+                <span />
+                <span>Job</span>
+                <span>Property</span>
+                <span>Who</span>
+                <span>When</span>
+                <span />
+              </div>
               {GROUPS.map((g) => {
                 const items = shown.filter((i) => i.group === g.key);
                 if (!items.length) return null;
@@ -302,6 +322,8 @@ export default async function JobsBoardPage({
                               href={`/jobs/${i.id}`}
                               className={cn(
                                 "flex min-h-14 items-center gap-3 rounded-xl border bg-card px-3 py-2.5 hover:bg-muted/40",
+                                ROW_GRID,
+                                "lg:min-h-12 lg:rounded-lg lg:py-2",
                                 i.group === "to_check" && "border-amber-300"
                               )}
                             >
@@ -316,27 +338,37 @@ export default async function JobsBoardPage({
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate font-medium">{i.title}</span>
-                                <span className="block truncate text-xs text-muted-foreground">{i.line}</span>
+                                <span className="block truncate text-xs text-muted-foreground lg:hidden">{i.line}</span>
                               </span>
+                              <span className="hidden truncate text-sm text-muted-foreground lg:block">{i.address}</span>
+                              <span className="hidden min-w-0 text-sm lg:block">
+                                <span className="block truncate">{i.whoCol}</span>
+                                {i.overseer && <span className="block truncate text-xs text-muted-foreground">Overseen by {i.overseer}</span>}
+                              </span>
+                              <span className="hidden truncate text-sm lg:block">{i.whenCol ?? <span className="text-muted-foreground">No date</span>}</span>
+                              <span className="flex shrink-0 justify-end lg:w-full">
                               {i.group === "to_check" ? (
                                 <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Check</span>
                               ) : i.overdue ? (
                                 <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>
                               ) : i.urgent ? (
                                 <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Urgent</span>
-                              ) : null}
+                              ) : (
+                                <span className="hidden truncate text-xs text-muted-foreground lg:block">{JOB_STAGE_LABEL[i.stage]}</span>
+                              )}
+                              </span>
                             </Link>
                           </li>
                         ) : (
                           <li key={i.id}>
                             <details className="group rounded-xl border bg-card">
-                              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-2.5">
+                              <summary className={cn("flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-2.5 lg:min-h-12 lg:py-2", ROW_GRID)}>
                                 <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
                                   {i.assignee === me ? "You" : i.assignee ? initials(staffName(i.assignee) ?? "?") : "—"}
                                 </span>
                                 <span className="min-w-0 flex-1">
                                   <span className="block truncate font-medium">{i.row.task.title}</span>
-                                  <span className="block truncate text-xs text-muted-foreground">
+                                  <span className="block truncate text-xs text-muted-foreground lg:hidden">
                                     {[
                                       "Task",
                                       i.row.propertyAddress ?? (i.row.complianceType ? humanize(i.row.complianceType) : null),
@@ -347,7 +379,20 @@ export default async function JobsBoardPage({
                                       .join(" · ")}
                                   </span>
                                 </span>
-                                {i.overdue && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}
+                                <span className="hidden truncate text-sm text-muted-foreground lg:block">
+                                  {i.row.propertyAddress ?? (i.row.complianceType ? humanize(i.row.complianceType) : "Office task")}
+                                </span>
+                                <span className="hidden truncate text-sm lg:block">{i.assignee === me ? "You" : (staffName(i.assignee) ?? "Nobody")}</span>
+                                <span className="hidden truncate text-sm lg:block">
+                                  {i.row.task.dueAt ? `Due ${formatDay(i.row.task.dueAt)}` : <span className="text-muted-foreground">No date</span>}
+                                </span>
+                                <span className="flex shrink-0 justify-end lg:w-full">
+                                  {i.overdue ? (
+                                    <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>
+                                  ) : (
+                                    <span className="hidden text-xs text-muted-foreground lg:block">Task</span>
+                                  )}
+                                </span>
                               </summary>
                               <div className="border-t px-3 pb-3">
                                 {i.row.task.notes && <p className="mt-2 whitespace-pre-line text-sm">{i.row.task.notes}</p>}
