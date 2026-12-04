@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PIPELINE_STAGES } from "@/components/admin/enquiry-pipeline-select";
+import { PIPELINE_STAGES } from "@/lib/enquiries/pipeline-stages";
 import { cn } from "@/lib/utils";
 
 export interface BoardEnquiry {
