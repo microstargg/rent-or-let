@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { parseBaselineReport, parseInspectionReport } from "@/lib/inspections/report";
 import { useInspectionSync, type PhotoTarget } from "./use-inspection-sync";
 import { CameraOverlay } from "./camera";
-import { ItemSheet } from "./item-sheet";
 import { PhotoViewer } from "./photo-viewer";
 import { MetersView, RoomList, RoomView } from "./views";
 import { FinishView } from "./finish-view";
@@ -13,10 +12,9 @@ import { KeysAndAlarms } from "./keys-alarms";
 import { SignoffPanel, type SignoffTenant } from "./signoff-panel";
 import type { InspectionSignoff } from "@/lib/inspections/signoff";
 
-type Screen = { view: "rooms" } | { view: "room"; room: number } | { view: "meters" } | { view: "finish" };
+type Screen = { view: "rooms" } | { view: "room"; room: number; item?: number | null } | { view: "meters" } | { view: "finish" };
 type Overlay =
   | null
-  | { kind: "item"; room: number; element: number }
   | { kind: "camera"; target: PhotoTarget; title: string; single?: boolean }
   | { kind: "photo"; target: PhotoTarget; url: string };
 
@@ -28,8 +26,7 @@ interface Nav {
 const HISTORY_KEY = "inspectionNav";
 
 /**
- * Phone-first inspection: a list of rooms, one room at a time, a bottom sheet
- * per item and a camera that stays open. Each screen and sheet is a history
+ * Phone-first inspection: a list of rooms, one room at a time, items that open in place and a camera that stays open. Each screen and sheet is a history
  * entry, so the phone's back gesture steps back through them.
  */
 export function InspectionApp({
@@ -152,7 +149,9 @@ export function InspectionApp({
           baseline={baselineRoom}
           onBack={back}
           onNextRoom={nextRoom}
-          onOpenItem={(element) => overlay({ kind: "item", room: roomIndex, element })}
+          phrases={phrases}
+          openItem={screen.view === "room" ? (screen.item ?? null) : null}
+          onOpenItem={(item) => replace({ screen: { view: "room", room: roomIndex, item }, overlay: null })}
           onCamera={openCamera}
           onOpenPhoto={openPhoto}
         />
@@ -185,7 +184,7 @@ export function InspectionApp({
           onBack={back}
           onOpenRoom={(i) => go({ view: "room", room: i })}
         >
-          <IssuesPanel sync={sync} inspectionId={inspectionId} onOpenItem={(room, element) => overlay({ kind: "item", room, element })} />
+          <IssuesPanel sync={sync} inspectionId={inspectionId} onOpenItem={(room, element) => go({ view: "room", room, item: element })} />
           <SignoffPanel
             sync={sync}
             inspectionId={inspectionId}
@@ -198,39 +197,6 @@ export function InspectionApp({
         </FinishView>
       )}
 
-      {o?.kind === "item" && report.rooms[o.room]?.elements[o.element] && (
-        <ItemSheet
-          sync={sync}
-          room={o.room}
-          element={o.element}
-          phrases={phrases}
-          baseline={baseline?.rooms
-            .find((r) => r.name === report.rooms[o.room]!.name)
-            ?.elements.find((e) => e.name === report.rooms[o.room]!.elements[o.element]!.name)}
-          position={{
-            index: o.element,
-            total: report.rooms[o.room]!.elements.length,
-            roomName: report.rooms[o.room]!.name,
-          }}
-          onClose={back}
-          onPrev={() => o.element > 0 && replace({ screen, overlay: { ...o, element: o.element - 1 } })}
-          onNext={() =>
-            o.element < report.rooms[o.room]!.elements.length - 1
-              ? replace({ screen, overlay: { ...o, element: o.element + 1 } })
-              : back()
-          }
-          onCamera={openCamera}
-          onOpenPhoto={openPhoto}
-          onRemove={() => {
-            if (!window.confirm("Remove this item and its photos?")) return;
-            sync.edit((r) => ({
-              ...r,
-              rooms: r.rooms.map((rm, ri) => (ri === o.room ? { ...rm, elements: rm.elements.filter((_, ei) => ei !== o.element) } : rm)),
-            }));
-            back();
-          }}
-        />
-      )}
       {o?.kind === "camera" && (
         <CameraOverlay
           title={o.title}
