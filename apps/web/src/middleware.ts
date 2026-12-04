@@ -97,7 +97,14 @@ export default async function middleware(request: NextRequest) {
     pathname === "/" ||
     AUTH_REQUIRED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
-  if (!isPublic && needsAuth) {
+  // Server actions (POST with a Next-Action header, e.g. Sign out) check the session
+  // themselves. Neon Auth's middleware can't check them: for a POST it skips its
+  // session cache and re-posts the form body to get-session, which fails, so it
+  // redirects to /login and the browser gets an HTML page instead of an action
+  // result ("An unexpected response was received from the server").
+  const isServerAction = request.method === "POST" && request.headers.has("next-action");
+
+  if (!isPublic && needsAuth && !isServerAction) {
     const agency = getAgencyBySlug(slug);
     const auth = getAuthForAgency(agency);
     return auth.middleware({ loginUrl: "/login" })(requestWithSlug);

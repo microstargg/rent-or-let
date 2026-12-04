@@ -2,16 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { BookViewingForm } from "@/components/admin/viewings-panel";
+import { PIPELINE_STAGES } from "@/lib/enquiries/pipeline-stages";
 
-export const PIPELINE_STAGES: Array<{ value: string; label: string }> = [
-  { value: "new", label: "New" },
-  { value: "viewing_booked", label: "Viewing booked" },
-  { value: "application", label: "Applied" },
-  { value: "referencing", label: "Referencing" },
-  { value: "offer", label: "Offer" },
-  { value: "closed_won", label: "Let agreed" },
-  { value: "closed_lost", label: "Not going ahead" },
-];
 
 export function EnquiryPipelineSelect({
   id,
