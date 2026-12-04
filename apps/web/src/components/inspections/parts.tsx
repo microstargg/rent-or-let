@@ -218,7 +218,10 @@ export function PhotoStrip({
           aria-label={notes?.[url]?.caption ? `Photo: ${notes[url]!.caption}` : "Open photo"}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={notes?.[url]?.markedUrl ?? url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          {notes?.[url]?.markedUrl && (
+            <span className="absolute right-0.5 top-0.5 rounded bg-red-700 px-1 text-[9px] font-bold text-white">MARKED</span>
+          )}
           {notes?.[url]?.caption && (
             <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 text-[10px] text-white">{notes[url]!.caption}</span>
           )}

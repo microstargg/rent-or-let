@@ -13,6 +13,8 @@ export interface StoredPhoto {
   id: string;
   inspectionId: string;
   target: Record<string, unknown>;
+  /** Set for a marked-up copy: the URL of the original photo. */
+  markupOf?: string;
   blob: Blob;
   name: string;
   createdAt: number;

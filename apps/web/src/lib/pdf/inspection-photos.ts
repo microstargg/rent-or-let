@@ -9,11 +9,19 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const CONCURRENCY = 4;
 
+/** Marked-up copy first (it shows the problem), then the original. */
+export function withMarked(urls: string[], notes: Record<string, { markedUrl?: string }>): string[] {
+  return urls.flatMap((u) => (notes[u]?.markedUrl ? [notes[u]!.markedUrl!, u] : [u]));
+}
+
 function reportPhotoUrls(meta: unknown): string[] {
   const report = parseInspectionReport(meta);
   const urls = [
     ...report.meters.map((m) => m.photoUrl).filter(Boolean),
-    ...report.rooms.flatMap((r) => [...r.photoUrls, ...r.elements.flatMap((e) => e.photoUrls)]),
+    ...report.rooms.flatMap((r) => [
+      ...withMarked(r.photoUrls, r.photoNotes),
+      ...r.elements.flatMap((e) => withMarked(e.photoUrls, e.photoNotes)),
+    ]),
   ];
   return [...new Set(urls)].slice(0, MAX_PHOTOS);
 }

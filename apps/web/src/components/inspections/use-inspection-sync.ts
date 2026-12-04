@@ -23,6 +23,8 @@ export interface QueuedPhoto {
   file: Blob;
   preview: string;
   takenAt: string;
+  /** A marked-up copy of this uploaded photo. */
+  markupOf?: string;
   status: "waiting" | "uploading" | "failed";
   attempts: number;
 }
@@ -40,6 +42,26 @@ const MAX_ATTEMPTS = 3;
 
 export function sameTarget(a: PhotoTarget, b: PhotoTarget) {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Record a marked-up copy against the original photo. */
+export function withMarkup(report: InspectionReport, target: PhotoTarget, originalUrl: string, markedUrl: string): InspectionReport {
+  if (target.kind === "meter") return report;
+  const mark = (notes: Record<string, { caption: string; takenAt?: string; markedUrl?: string }>) => ({
+    ...notes,
+    [originalUrl]: { ...(notes[originalUrl] ?? { caption: "" }), markedUrl },
+  });
+  return {
+    ...report,
+    rooms: report.rooms.map((room, ri) => {
+      if (ri !== target.room) return room;
+      if (target.kind === "room") return { ...room, photoNotes: mark(room.photoNotes) };
+      return {
+        ...room,
+        elements: room.elements.map((el, ei) => (ei === target.element ? { ...el, photoNotes: mark(el.photoNotes) } : el)),
+      };
+    }),
+  };
 }
 
 /** Put an uploaded photo's URL into the report where the photo was taken. */
@@ -158,6 +180,7 @@ export function useInspectionSync({
             file: p.blob,
             preview: URL.createObjectURL(p.blob),
             takenAt: new Date(p.createdAt).toISOString(),
+            markupOf: p.markupOf,
             status: "waiting" as const,
             attempts: 0,
           })),
@@ -232,6 +255,34 @@ export function useInspectionSync({
     [inspectionId]
   );
 
+  /** Queue a marked-up copy of an uploaded photo. */
+  const enqueueMarkup = useCallback(
+    (target: PhotoTarget, blob: Blob, originalUrl: string) => {
+      const now = Date.now();
+      const item: QueuedPhoto = {
+        id: `${now}-m-${Math.random().toString(36).slice(2)}`,
+        target,
+        file: blob,
+        preview: URL.createObjectURL(blob),
+        takenAt: new Date(now).toISOString(),
+        markupOf: originalUrl,
+        status: "waiting",
+        attempts: 0,
+      };
+      setQueue((q) => [...q, item]);
+      void savePendingPhoto({
+        id: item.id,
+        inspectionId,
+        target,
+        markupOf: originalUrl,
+        blob,
+        name: "marked.jpg",
+        createdAt: now,
+      });
+    },
+    [inspectionId]
+  );
+
   // One upload at a time, retrying with backoff, so a weak signal doesn't drop photos.
   const active = queue.find((q) => q.status === "uploading");
   const next = queue.find((q) => q.status === "waiting");
@@ -248,6 +299,7 @@ export function useInspectionSync({
         form.set("file", photo, photo.type === "image/jpeg" ? "photo.jpg" : "photo");
         form.set("target", item.target.kind);
         form.set("taken_at", item.takenAt);
+        if (item.markupOf) form.set("markup_of", item.markupOf);
         if ("room" in item.target) form.set("room", String(item.target.room));
         if (item.target.kind === "element") form.set("element", String(item.target.element));
         if (item.target.kind === "meter") form.set("meter", String(item.target.meter));
@@ -255,7 +307,11 @@ export function useInspectionSync({
         const doc = await res.json().catch(() => ({}));
         if (!res.ok || !doc.url) throw new Error(doc.error ?? "upload failed");
         // Server already stored it; mirror locally so the next autosave keeps it.
-        setReport((current) => withPhoto(current, item.target, doc.url, item.takenAt));
+        setReport((current) =>
+          item.markupOf
+            ? withMarkup(current, item.target, item.markupOf, doc.url)
+            : withPhoto(current, item.target, doc.url, item.takenAt)
+        );
         setDirty(true);
         void deletePendingPhoto(item.id);
         URL.revokeObjectURL(item.preview);
@@ -286,7 +342,10 @@ export function useInspectionSync({
     });
   }, []);
 
-  const pendingFor = useCallback((target: PhotoTarget) => queue.filter((q) => sameTarget(q.target, target)), [queue]);
+  const pendingFor = useCallback(
+    (target: PhotoTarget) => queue.filter((q) => !q.markupOf && sameTarget(q.target, target)),
+    [queue]
+  );
 
   const discardLocal = useCallback(() => {
     clearDraft(inspectionId);
@@ -306,6 +365,7 @@ export function useInspectionSync({
     online,
     queue,
     enqueue,
+    enqueueMarkup,
     retry,
     discard,
     pendingFor,

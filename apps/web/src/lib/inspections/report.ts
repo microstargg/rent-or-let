@@ -31,14 +31,44 @@ const conditionSchema = z.preprocess(
   z.enum(ELEMENT_CONDITIONS).default("good")
 );
 
-/** Caption and capture time for a photo, keyed by the photo's URL. */
+/** Caption, capture time and marked-up copy for a photo, keyed by the photo's URL. */
 export const photoNoteSchema = z.object({
   caption: z.string().max(200).optional().default(""),
   takenAt: z.string().optional(),
+  /** Copy with circles, arrows and labels drawn on. The original is kept as well. */
+  markedUrl: z.string().optional(),
 });
 export type PhotoNote = z.infer<typeof photoNoteSchema>;
 
 const photoNotesSchema = z.record(z.string(), photoNoteSchema).default({});
+
+export const FLAG_TYPES = ["repair", "cleaning", "tenant_damage", "note"] as const;
+export type FlagType = (typeof FLAG_TYPES)[number];
+export const FLAG_LABELS: Record<FlagType, string> = {
+  repair: "Needs repair",
+  cleaning: "Needs cleaning",
+  tenant_damage: "Tenant damage",
+  note: "Note only",
+};
+
+export const RESPONSIBLE = ["landlord", "tenant", "agent"] as const;
+export type Responsible = (typeof RESPONSIBLE)[number];
+export const RESPONSIBLE_LABELS: Record<Responsible, string> = {
+  landlord: "Landlord",
+  tenant: "Tenant",
+  agent: "Agent",
+};
+
+/** Something on an item that needs doing, and who it falls to. */
+export const itemFlagSchema = z.object({
+  type: z.enum(FLAG_TYPES),
+  responsible: z.enum(RESPONSIBLE).default("landlord"),
+  /** Repair raised from this flag. */
+  ticketId: z.string().uuid().optional(),
+  /** Proposed deposit deduction in pounds (check-out, tenant's responsibility). */
+  cost: z.number().min(0).max(100000).optional(),
+});
+export type ItemFlag = z.infer<typeof itemFlagSchema>;
 
 export const inspectionElementSchema = z.object({
   name: z.string().min(1),
@@ -50,6 +80,7 @@ export const inspectionElementSchema = z.object({
   notes: z.string().optional().default(""),
   photoUrls: z.array(z.string()).default([]),
   photoNotes: photoNotesSchema,
+  flag: itemFlagSchema.nullable().optional().default(null),
 });
 
 export const inspectionRoomSchema = z.object({
@@ -67,17 +98,42 @@ export const inspectionMeterSchema = z.object({
   photoUrl: z.string().optional().default(""),
 });
 
+export const inspectionKeySchema = z.object({
+  name: z.string().max(80),
+  count: z.number().int().min(0).max(99).default(1),
+  notes: z.string().max(200).optional().default(""),
+});
+
+export const ALARM_TYPES = ["smoke", "co"] as const;
+export const ALARM_LABELS: Record<(typeof ALARM_TYPES)[number], string> = {
+  smoke: "Smoke alarm",
+  co: "Carbon monoxide alarm",
+};
+
+/** Smoke and CO alarms. Landlords must check they work on the first day of a tenancy. */
+export const inspectionAlarmSchema = z.object({
+  type: z.enum(ALARM_TYPES),
+  location: z.string().max(80).default(""),
+  result: z.enum(["working", "not_working"]).nullable().default(null),
+  testedAt: z.string().optional(),
+});
+
 export const inspectionReportSchema = z.object({
   rooms: z.array(inspectionRoomSchema).default([]),
   meters: z.array(inspectionMeterSchema).default([]),
+  keys: z.array(inspectionKeySchema).default([]),
+  alarms: z.array(inspectionAlarmSchema).default([]),
 });
 
 export type InspectionReport = z.infer<typeof inspectionReportSchema>;
 export type InspectionRoom = InspectionReport["rooms"][number];
 export type InspectionElement = InspectionRoom["elements"][number];
 
+export type InspectionKey = InspectionReport["keys"][number];
+export type InspectionAlarm = InspectionReport["alarms"][number];
+
 export function emptyInspectionReport(): InspectionReport {
-  return { rooms: [], meters: [] };
+  return { rooms: [], meters: [], keys: [], alarms: [] };
 }
 
 export function parseInspectionReport(meta: unknown): InspectionReport {
@@ -114,9 +170,12 @@ export function reportFromBaseline(baseline: InspectionReport): InspectionReport
         notes: "",
         photoUrls: [],
         photoNotes: {},
+        flag: null,
       })),
     })),
     meters: baseline.meters.map((m) => ({ type: m.type, reading: "", photoUrl: "" })),
+    keys: baseline.keys.map((k) => ({ ...k, notes: "" })),
+    alarms: baseline.alarms.map((a) => ({ type: a.type, location: a.location, result: null })),
   };
 }
 
@@ -154,6 +213,15 @@ export function defaultInspectionReport(
       { type: "gas", reading: "", photoUrl: "" },
       { type: "water", reading: "", photoUrl: "" },
     ],
+    keys: [
+      { name: "Front door", count: 2, notes: "" },
+      { name: "Back door", count: 1, notes: "" },
+    ],
+    alarms: [
+      { type: "smoke", location: "Hall", result: null },
+      ...(type === "flat" ? [] : [{ type: "smoke" as const, location: "Landing", result: null }]),
+      { type: "co", location: "Boiler / kitchen", result: null },
+    ],
   };
 }
 
@@ -162,7 +230,7 @@ export function defaultRoom(name: string, ...elements: string[]): InspectionRoom
 }
 
 export function newElement(name: string): InspectionElement {
-  return { name, condition: "good", cleanliness: null, checked: false, notes: "", photoUrls: [], photoNotes: {} };
+  return { name, condition: "good", cleanliness: null, checked: false, notes: "", photoUrls: [], photoNotes: {}, flag: null };
 }
 
 /** A copy of the room's items with ratings, notes and photos cleared ("Bedroom 2 like Bedroom 1"). */
@@ -216,4 +284,19 @@ export function withNames(report: InspectionReport): InspectionReport {
       elements: room.elements.map((el, j) => ({ ...el, name: el.name.trim() || `Item ${j + 1}` })),
     })),
   };
+}
+
+export interface FlaggedItem {
+  room: number;
+  element: number;
+  roomName: string;
+  el: InspectionElement;
+  flag: ItemFlag;
+}
+
+/** Every item with a flag, in walk-round order. */
+export function flaggedItems(report: InspectionReport): FlaggedItem[] {
+  return report.rooms.flatMap((r, room) =>
+    r.elements.flatMap((el, element) => (el.flag ? [{ room, element, roomName: r.name, el, flag: el.flag }] : []))
+  );
 }

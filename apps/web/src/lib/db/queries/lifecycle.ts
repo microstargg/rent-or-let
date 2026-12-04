@@ -153,7 +153,7 @@ export async function addInspectionPhoto(
   id: string,
   target: InspectionPhotoTarget,
   url: string,
-  extra: { takenAt?: string } = {}
+  extra: { takenAt?: string; markupOf?: string } = {}
 ) {
   await ensureAgency();
   const existing = await getInspectionById(id);
@@ -169,11 +169,18 @@ export async function addInspectionPhoto(
   } else {
     const room = report.rooms[target.room];
     const note = { caption: "", ...(extra.takenAt ? { takenAt: extra.takenAt } : {}) };
-    if (room && target.kind === "room") {
+    const markupOf = extra.markupOf;
+    const owner = room && target.kind === "element" ? room.elements[target.element] : room;
+    if (markupOf && owner) {
+      // A marked-up copy: keep it beside the original rather than as another photo.
+      if (owner.photoUrls.includes(markupOf)) {
+        owner.photoNotes[markupOf] = { ...(owner.photoNotes[markupOf] ?? { caption: "" }), markedUrl: url };
+      }
+    } else if (room && target.kind === "room") {
       room.photoUrls.push(url);
       room.photoNotes[url] = note;
     }
-    const el = room && target.kind === "element" ? room.elements[target.element] : undefined;
+    const el = !markupOf && room && target.kind === "element" ? room.elements[target.element] : undefined;
     if (el) {
       el.photoUrls.push(url);
       el.photoNotes[url] = note;
