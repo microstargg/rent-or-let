@@ -64,8 +64,12 @@ export async function PATCH(
     }
     const url = doc.url;
     const takenAt = String(form.get("taken_at") ?? "");
+    const markupOf = String(form.get("markup_of") ?? "") || undefined;
     const report = target
-      ? await addInspectionPhoto(id, target, url, { takenAt: /^\d{4}-\d\d-\d\dT/.test(takenAt) ? takenAt : undefined })
+      ? await addInspectionPhoto(id, target, url, {
+          takenAt: /^\d{4}-\d\d-\d\dT/.test(takenAt) ? takenAt : undefined,
+          markupOf,
+        })
       : null;
     return NextResponse.json({ ...doc, report });
   }

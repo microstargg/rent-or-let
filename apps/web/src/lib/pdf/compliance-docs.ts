@@ -1,6 +1,14 @@
 import { buildStyledPdf, paragraphBlocks, type PdfBlock, type PdfImage } from "./simple-pdf";
 import { getTenant } from "@repo/config/server";
-import { CLEANLINESS_LABELS, parseInspectionReport } from "@/lib/inspections/report";
+import {
+  ALARM_LABELS,
+  CLEANLINESS_LABELS,
+  FLAG_LABELS,
+  RESPONSIBLE_LABELS,
+  flaggedItems,
+  parseInspectionReport,
+} from "@/lib/inspections/report";
+import { withMarked } from "./inspection-photos";
 import { compareReports } from "@/lib/inspections/compare";
 import { contentDispositionAttachment } from "./landlord-statement";
 
@@ -53,6 +61,19 @@ export function renderInspectionPdf(input: {
     blocks.push({ kind: "text", text: `Notes: ${input.notes}` });
   }
 
+  const issues = flaggedItems(report).filter((f) => f.flag.type !== "note");
+  if (issues.length) {
+    blocks.push({ kind: "heading", text: `Issues found (${issues.length})` });
+    for (const { roomName, el, flag } of issues) {
+      blocks.push({
+        kind: "row",
+        label: `${roomName}: ${el.name}${el.notes ? ` — ${el.notes}` : ""}`,
+        value: `${FLAG_LABELS[flag.type]} · ${RESPONSIBLE_LABELS[flag.responsible]}${flag.ticketId ? " · repair raised" : ""}`,
+      });
+    }
+    blocks.push({ kind: "rule" });
+  }
+
   if (input.compare) {
     const diff = compareReports(input.compare.meta, input.meta);
     blocks.push({ kind: "heading", text: `Changes since ${typeLabel(input.compare.type)}` });
@@ -85,10 +106,34 @@ export function renderInspectionPdf(input: {
     if (meter.photoUrl) pushPhotos([meter.photoUrl]);
   }
 
+  if (report.keys.length) {
+    blocks.push({ kind: "heading", text: "Keys" });
+    for (const k of report.keys) {
+      blocks.push({ kind: "row", label: k.name || "Key", value: `${k.count}${k.notes ? ` — ${k.notes}` : ""}` });
+    }
+  }
+  if (report.alarms.length) {
+    blocks.push({ kind: "heading", text: "Smoke and CO alarms" });
+    for (const a of report.alarms) {
+      const when = a.testedAt ? ` (tested ${formatWhen(a.testedAt)})` : "";
+      blocks.push({
+        kind: "row",
+        label: `${ALARM_LABELS[a.type]}${a.location ? `, ${a.location}` : ""}`,
+        value: a.result === "working" ? `Working${when}` : a.result === "not_working" ? `NOT working${when}` : "Not tested",
+      });
+    }
+  }
+
+  const captions = (urls: string[], notes: Record<string, { caption?: string }>) => {
+    const text = urls.map((u) => notes[u]?.caption?.trim()).filter(Boolean).join("; ");
+    if (text) blocks.push({ kind: "text", text: `Photos: ${text}` });
+  };
+
   for (const room of report.rooms) {
     blocks.push({ kind: "heading", text: room.name });
     if (room.notes) blocks.push({ kind: "text", text: room.notes });
-    pushPhotos(room.photoUrls);
+    pushPhotos(withMarked(room.photoUrls, room.photoNotes));
+    captions(room.photoUrls, room.photoNotes);
     const prevRoom = compareReport?.rooms.find((r) => r.name === room.name);
     for (const el of room.elements) {
       const prev = prevRoom?.elements.find((e) => e.name === el.name);
@@ -98,10 +143,11 @@ export function renderInspectionPdf(input: {
       const value = prev ? `${now} (was ${prev.condition})` : now;
       blocks.push({
         kind: "row",
-        label: el.notes ? `${el.name} — ${el.notes}` : el.name,
+        label: `${el.name}${el.notes ? ` — ${el.notes}` : ""}${el.flag ? ` [${FLAG_LABELS[el.flag.type]}]` : ""}`,
         value,
       });
-      pushPhotos(el.photoUrls);
+      pushPhotos(withMarked(el.photoUrls, el.photoNotes));
+      captions(el.photoUrls, el.photoNotes);
     }
   }
 

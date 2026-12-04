@@ -8,6 +8,8 @@ import { ItemSheet } from "./item-sheet";
 import { PhotoViewer } from "./photo-viewer";
 import { MetersView, RoomList, RoomView } from "./views";
 import { FinishView } from "./finish-view";
+import { IssuesPanel } from "./issues-panel";
+import { KeysAndAlarms } from "./keys-alarms";
 
 type Screen = { view: "rooms" } | { view: "room"; room: number } | { view: "meters" } | { view: "finish" };
 type Overlay =
@@ -161,7 +163,9 @@ export function InspectionApp({
           onNext={() => replace({ screen: { view: "finish" }, overlay: null })}
           onCamera={openCamera}
           onOpenPhoto={openPhoto}
-        />
+        >
+          <KeysAndAlarms sync={sync} />
+        </MetersView>
       )}
       {screen.view === "finish" && (
         <FinishView
@@ -170,7 +174,9 @@ export function InspectionApp({
           completed={completed}
           onBack={back}
           onOpenRoom={(i) => go({ view: "room", room: i })}
-        />
+        >
+          <IssuesPanel sync={sync} inspectionId={inspectionId} onOpenItem={(room, element) => overlay({ kind: "item", room, element })} />
+        </FinishView>
       )}
 
       {o?.kind === "item" && report.rooms[o.room]?.elements[o.element] && (

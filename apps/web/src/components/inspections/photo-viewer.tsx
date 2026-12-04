@@ -1,6 +1,9 @@
 "use client";
 
-import { Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { PenLine, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { MarkupEditor } from "./markup-editor";
 import { Input } from "@/components/ui/input";
 import type { InspectionReport, PhotoNote } from "@/lib/inspections/report";
 import type { InspectionSync, PhotoTarget } from "./use-inspection-sync";
@@ -69,6 +72,11 @@ export function PhotoViewer({
 }) {
   const { notes } = photosAt(sync.report, target);
   const note = notes[url];
+  const pendingMark = sync.queue.find((q) => q.markupOf === url);
+  const markedSrc = pendingMark?.preview ?? note?.markedUrl;
+  const [showMarked, setShowMarked] = useState(true);
+  const [marking, setMarking] = useState(false);
+  const shown = showMarked && markedSrc ? markedSrc : url;
 
   function setCaption(caption: string) {
     sync.edit((r) =>
@@ -103,9 +111,31 @@ export function PhotoViewer({
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt={note?.caption || "Inspection photo"} className="max-h-full max-w-full object-contain" />
+        <img src={shown} alt={note?.caption || "Inspection photo"} className="max-h-full max-w-full object-contain" />
       </div>
       <div className="space-y-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {target.kind !== "meter" && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMarking(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-black"
+            >
+              <PenLine className="h-4 w-4" /> {markedSrc ? "Mark up again" : "Mark up"}
+            </button>
+            {markedSrc && (
+              <div className="flex rounded-full bg-white/10 p-1 text-xs font-semibold">
+                <button type="button" onClick={() => setShowMarked(true)} className={cn("min-h-9 rounded-full px-3", showMarked && "bg-white text-black")}>
+                  Marked
+                </button>
+                <button type="button" onClick={() => setShowMarked(false)} className={cn("min-h-9 rounded-full px-3", !showMarked && "bg-white text-black")}>
+                  Original
+                </button>
+              </div>
+            )}
+            {pendingMark && <span className="text-xs text-white/80">Saving copy…</span>}
+          </div>
+        )}
         {target.kind !== "meter" && (
           <Input
             aria-label="Caption"
@@ -118,6 +148,17 @@ export function PhotoViewer({
         )}
         {extraActions}
       </div>
+      {marking && (
+        <MarkupEditor
+          src={url}
+          onClose={() => setMarking(false)}
+          onSave={(blob) => {
+            sync.enqueueMarkup(target, blob, url);
+            setShowMarked(true);
+            setMarking(false);
+          }}
+        />
+      )}
     </div>
   );
 }

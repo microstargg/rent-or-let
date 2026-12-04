@@ -8,6 +8,11 @@ import {
   CLEANLINESS_LABELS,
   CONDITION_LABELS,
   ELEMENT_CONDITIONS,
+  FLAG_LABELS,
+  FLAG_TYPES,
+  RESPONSIBLE,
+  RESPONSIBLE_LABELS,
+  type FlagType,
   type InspectionElement,
 } from "@/lib/inspections/report";
 import { conditionLabel } from "@/lib/inspections/compare";
@@ -129,6 +134,24 @@ export function ItemSheet({
             </div>
           </div>
 
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-muted-foreground">Photos</p>
+            <PhotoStrip
+              sync={sync}
+              target={target}
+              urls={el.photoUrls}
+              notes={el.photoNotes}
+              onOpen={(url) => onOpenPhoto(target, url)}
+            />
+            <PhotoButtons
+              onCamera={() => onCamera(target, `${position.roomName}: ${el.name}`)}
+              onFiles={(files) => {
+                sync.enqueue(target, files);
+                update({});
+              }}
+            />
+          </div>
+
           <div>
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Notes</p>
             {phrases.length > 0 && (
@@ -158,22 +181,45 @@ export function ItemSheet({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground">Photos</p>
-            <PhotoStrip
-              sync={sync}
-              target={target}
-              urls={el.photoUrls}
-              notes={el.photoNotes}
-              onOpen={(url) => onOpenPhoto(target, url)}
-            />
-            <PhotoButtons
-              onCamera={() => onCamera(target, `${position.roomName}: ${el.name}`)}
-              onFiles={(files) => {
-                sync.enqueue(target, files);
-                update({});
-              }}
-            />
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Action needed</p>
+            <div className="flex flex-wrap gap-1.5">
+              {FLAG_TYPES.map((f) => (
+                <Chip
+                  key={f}
+                  on={el.flag?.type === f}
+                  tone={f === "note" ? "primary" : f === "cleaning" ? "warn" : "danger"}
+                  onClick={() =>
+                    update({
+                      flag:
+                        el.flag?.type === f
+                          ? el.flag.ticketId
+                            ? el.flag
+                            : null
+                          : { ...(el.flag ?? {}), type: f, responsible: el.flag?.responsible ?? defaultResponsible(f) },
+                    })
+                  }
+                >
+                  {el.flag?.type === f ? "⚑ " : ""}
+                  {FLAG_LABELS[f]}
+                </Chip>
+              ))}
+            </div>
+            {el.flag && el.flag.type !== "note" && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Who&apos;s responsible</span>
+                {RESPONSIBLE.map((r) => (
+                  <Chip key={r} on={el.flag?.responsible === r} onClick={() => el.flag && update({ flag: { ...el.flag, responsible: r } })} className="min-h-9 px-2.5">
+                    {RESPONSIBLE_LABELS[r]}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {el.flag?.ticketId && (
+              <a href={`/tickets/${el.flag.ticketId}`} className="mt-2 inline-block text-sm font-medium text-primary underline">
+                Repair raised. Open it
+              </a>
+            )}
           </div>
 
           <button type="button" onClick={onRemove} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-red-700">
@@ -205,4 +251,8 @@ export function ItemSheet({
       </div>
     </div>
   );
+}
+
+function defaultResponsible(f: FlagType) {
+  return f === "tenant_damage" ? ("tenant" as const) : f === "cleaning" ? ("tenant" as const) : ("landlord" as const);
 }

@@ -9,6 +9,7 @@ import {
   CONDITION_LABELS,
   copyRoom,
   defaultRoom,
+  flaggedItems,
   newElement,
   uncheckedCount,
   type InspectionReport,
@@ -192,8 +193,8 @@ export function RoomList({
               <button type="button" onClick={onMeters} className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left hover:bg-muted/40">
                 <ProgressRing done={report.meters.filter((m) => m.reading.trim()).length} total={report.meters.length} complete={metersDone} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Meters</span>
-                  <span className="block text-xs text-muted-foreground">Readings and a photo of each meter</span>
+                  <span className="block font-semibold">Meters, keys and alarms</span>
+                  <span className="block text-xs text-muted-foreground">Readings, keys handed over, smoke and CO tests</span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button>
@@ -202,8 +203,10 @@ export function RoomList({
               <button type="button" onClick={onFinish} className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left hover:bg-muted/40">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-primary">✓</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Finish</span>
-                  <span className="block text-xs text-muted-foreground">Summary, complete and PDF</span>
+                  <span className="block font-semibold">Issues and finish</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {flaggedItems(report).length ? `${flaggedItems(report).length} flagged · ` : ""}repairs, summary, complete and PDF
+                  </span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button>
@@ -426,7 +429,7 @@ export function MetersView({
         <button type="button" onClick={onBack} className="-ml-1 min-h-10 px-1 text-sm font-medium text-primary">
           ‹ All rooms
         </button>
-        <h2 className="text-2xl font-bold">Meters</h2>
+        <h2 className="text-2xl font-bold">Meters, keys and alarms</h2>
       </div>
       {sync.report.meters.map((meter, i) => {
         const prev = baseline?.meters.find((m) => m.type === meter.type);
