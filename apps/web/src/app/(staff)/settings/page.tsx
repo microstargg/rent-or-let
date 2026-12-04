@@ -16,6 +16,8 @@ import { isAiConfigured } from "@/lib/ai/client";
 import { aiDocumentReadingOn } from "@/lib/branch-settings";
 import { ShowSetupGuideCard } from "@/components/admin/setup-guide-card";
 import { loadSetupGuide } from "@/lib/setup-guide";
+import { InspectionPhrasesSettingsCard } from "@/components/admin/inspection-phrases-settings";
+import { DEFAULT_INSPECTION_PHRASES } from "@/lib/inspections/report";
 
 const SECTIONS = [
   { id: "agency", label: "Agency" },
@@ -159,12 +161,18 @@ export default async function AdminSettingsPage({
           )}
 
           {section === "compliance" && (
-            <RegulatorySettingsClient
-              redressScheme={full?.settings.redress_scheme ?? null}
-              redressMemberNumber={full?.settings.redress_member_number ?? null}
-              requirePrsNumber={full?.settings.require_prs_number ?? false}
-              landlordComplianceEmails={full?.settings.landlord_compliance_emails ?? false}
-            />
+            <>
+              <RegulatorySettingsClient
+                redressScheme={full?.settings.redress_scheme ?? null}
+                redressMemberNumber={full?.settings.redress_member_number ?? null}
+                requirePrsNumber={full?.settings.require_prs_number ?? false}
+                landlordComplianceEmails={full?.settings.landlord_compliance_emails ?? false}
+              />
+              <InspectionPhrasesSettingsCard
+                initial={full?.settings.inspection_phrases ?? null}
+                defaults={DEFAULT_INSPECTION_PHRASES}
+              />
+            </>
           )}
 
           {section === "connections" && (
