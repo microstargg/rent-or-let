@@ -32,7 +32,7 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
-    id: "2026-12-04a",
+    id: "2026-12-04b",
     date: "2026-12-04",
     title: "Data requests and data protection complaints",
     summary: "Export or erase everything held about one person, and flag complaints about personal data.",
@@ -61,6 +61,58 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
             title: "Privacy notice on the portal",
             body: "The privacy notice on your portal now shows the full notice: what you collect, why, who you share it with, how long you keep it, and how to complain. Tenants and landlords can read it even if your own website doesn't have one yet.",
             where: "Sign-in page > Privacy",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-04a",
+    date: "2026-12-04",
+    title: "Inspections rebuilt for your phone",
+    summary: "Walk round a property room by room on your phone, with fast photos, issues that become repairs, and tenant sign-off.",
+    sections: [
+      {
+        heading: "On the visit",
+        items: [
+          {
+            title: "Room by room, one item at a time",
+            body: "Pick a room, tap an item, choose its condition and cleanliness, add photos and notes, then Save and go to the next item. \"Rest all good\" marks every unchecked item in a room as Good in one tap.",
+            where: "Inspections > open an inspection",
+            href: "/inspections",
+          },
+          {
+            title: "Quick photos and voice notes",
+            body: "Take several photos in a row without leaving the camera, mark up a photo with circles and arrows, and speak notes instead of typing.",
+          },
+          {
+            title: "Works without signal",
+            body: "Everything is saved on the phone first and sends when you're back online. Tap the \"Save for offline\" button on the Inspections page before a visit with poor signal.",
+            where: "Inspections",
+            href: "/inspections",
+          },
+          {
+            title: "Meters, keys and alarms",
+            body: "Record meter readings, keys handed over, and smoke and carbon monoxide alarm tests in one place.",
+          },
+        ],
+      },
+      {
+        heading: "After the visit",
+        items: [
+          {
+            title: "Issues become repairs",
+            body: "Flag an item as a repair, cleaning or tenant damage, and say who is responsible. Raise a repair in one tap and its notes and photos go with it.",
+            where: "Inspection > Issues and finish",
+          },
+          {
+            title: "Tenant sign-off",
+            body: "Tenants can sign on your phone, or you can send them the report to check in their portal. They have 7 days to comment and add photos; if they don't reply, it counts as accepted.",
+            where: "Inspection > Issues and finish > Sign-off",
+          },
+          {
+            title: "Deposit deductions from a check-out",
+            body: "Items flagged as the tenant's can be costed and sent straight to the tenancy's deposit return.",
           },
         ],
       },

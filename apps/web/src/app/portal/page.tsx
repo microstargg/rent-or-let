@@ -13,6 +13,8 @@ import { formatMoney } from "@/lib/portal-format";
 import { AdminEmptyState, AdminSection } from "@/components/admin/admin-page";
 import { listTenantDocuments } from "@/lib/portal/tenant-documents";
 import { FileText } from "lucide-react";
+import { listInspectionsForRenter } from "@/lib/db/queries/inspection-signoff";
+import { signoffStatus } from "@/lib/inspections/signoff";
 
 export default async function PortalDashboardPage() {
   const ctx = await requireRenterSession();
@@ -26,6 +28,10 @@ export default async function PortalDashboardPage() {
   ]);
 
   const documents = tenancy ? await listTenantDocuments(tenancy) : [];
+  const toCheck = (await listInspectionsForRenter(renterId)).filter((r) => {
+    const st = signoffStatus(r.signoff);
+    return st.kind === "awaiting" && !r.signoff.signatures.some((s) => s.renterId === renterId);
+  });
   const dueInvoices = invoices.filter((r) => r.invoice.status === "due");
   const openTickets = tickets.filter(
     (t) => !["completed", "cancelled"].includes(t.ticket.status)
@@ -41,6 +47,22 @@ export default async function PortalDashboardPage() {
             : "No active tenancy"
         }
       />
+
+      {toCheck.map(({ inspection, signoff }) => {
+        const st = signoffStatus(signoff);
+        return (
+          <Link
+            key={inspection.id}
+            href={`/portal/inspections/${inspection.id}`}
+            className="mt-6 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900"
+          >
+            <p className="font-semibold">Please check your {inspection.type === "move_out" ? "check-out" : inspection.type === "move_in" ? "check-in" : "inspection"} report</p>
+            <p className="text-sm">
+              Sign it or add comments{st.kind === "awaiting" ? ` within ${st.daysLeft} day${st.daysLeft === 1 ? "" : "s"}` : ""}. Tap to open.
+            </p>
+          </Link>
+        );
+      })}
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <Card>

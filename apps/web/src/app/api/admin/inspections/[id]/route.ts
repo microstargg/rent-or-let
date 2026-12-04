@@ -63,7 +63,14 @@ export async function PATCH(
       throw err;
     }
     const url = doc.url;
-    const report = target ? await addInspectionPhoto(id, target, url) : null;
+    const takenAt = String(form.get("taken_at") ?? "");
+    const markupOf = String(form.get("markup_of") ?? "") || undefined;
+    const report = target
+      ? await addInspectionPhoto(id, target, url, {
+          takenAt: /^\d{4}-\d\d-\d\dT/.test(takenAt) ? takenAt : undefined,
+          markupOf,
+        })
+      : null;
     return NextResponse.json({ ...doc, report });
   }
 
@@ -76,7 +83,8 @@ export async function PATCH(
     summary: body.summary,
     complete: Boolean(body.complete),
   });
-  return NextResponse.json(row);
+  if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ ...row, savedAt: Date.now() });
 }
 
 function parsePhotoTarget(form: FormData): InspectionPhotoTarget | null {

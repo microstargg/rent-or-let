@@ -85,7 +85,7 @@ export async function createInspection(data: {
 }) {
   await ensureAgency();
   const [property] = await db
-    .select({ bedrooms: properties.bedrooms })
+    .select({ bedrooms: properties.bedrooms, bathrooms: properties.bathrooms, propertyType: properties.propertyType })
     .from(properties)
     .where(and(eq(properties.id, data.propertyId), agencyEq(properties.agencyId)))
     .limit(1);
@@ -96,7 +96,10 @@ export async function createInspection(data: {
   const report =
     baselineReport && baselineReport.rooms.length
       ? reportFromBaseline(baselineReport)
-      : defaultInspectionReport(property?.bedrooms ?? 2);
+      : defaultInspectionReport(property?.bedrooms ?? 2, {
+          bathrooms: property?.bathrooms,
+          propertyType: property?.propertyType,
+        });
 
   const [row] = await db
     .insert(inspections)
@@ -146,7 +149,12 @@ export type InspectionPhotoTarget =
   | { kind: "meter"; meter: number };
 
 /** Attach an uploaded photo to the stored report straight away so it survives a lost tab. */
-export async function addInspectionPhoto(id: string, target: InspectionPhotoTarget, url: string) {
+export async function addInspectionPhoto(
+  id: string,
+  target: InspectionPhotoTarget,
+  url: string,
+  extra: { takenAt?: string; markupOf?: string } = {}
+) {
   await ensureAgency();
   const existing = await getInspectionById(id);
   if (!existing) return null;
@@ -160,9 +168,23 @@ export async function addInspectionPhoto(id: string, target: InspectionPhotoTarg
     if (meter) meter.photoUrl = url;
   } else {
     const room = report.rooms[target.room];
-    if (room && target.kind === "room") room.photoUrls.push(url);
-    const el = room && target.kind === "element" ? room.elements[target.element] : undefined;
-    if (el) el.photoUrls.push(url);
+    const note = { caption: "", ...(extra.takenAt ? { takenAt: extra.takenAt } : {}) };
+    const markupOf = extra.markupOf;
+    const owner = room && target.kind === "element" ? room.elements[target.element] : room;
+    if (markupOf && owner) {
+      // A marked-up copy: keep it beside the original rather than as another photo.
+      if (owner.photoUrls.includes(markupOf)) {
+        owner.photoNotes[markupOf] = { ...(owner.photoNotes[markupOf] ?? { caption: "" }), markedUrl: url };
+      }
+    } else if (room && target.kind === "room") {
+      room.photoUrls.push(url);
+      room.photoNotes[url] = note;
+    }
+    const el = !markupOf && room && target.kind === "element" ? room.elements[target.element] : undefined;
+    if (el) {
+      el.photoUrls.push(url);
+      el.photoNotes[url] = note;
+    }
   }
   await db
     .update(inspections)
@@ -284,7 +306,10 @@ export async function scheduleInterimInspections(tenancyId: string) {
     .from(properties)
     .where(and(eq(properties.id, tenancy.propertyId), agencyEq(properties.agencyId)))
     .limit(1);
-  const report = defaultInspectionReport(property?.bedrooms ?? 2);
+  const report = defaultInspectionReport(property?.bedrooms ?? 2, {
+    bathrooms: property?.bathrooms,
+    propertyType: property?.propertyType,
+  });
   const created = [];
   for (const months of [6, 12]) {
     if (existing.some((i) => i.scheduledAt && Math.abs(new Date(i.scheduledAt).getTime() - addMonthsIso(tenancy.startDate, months).getTime()) < 86400000 * 20)) {

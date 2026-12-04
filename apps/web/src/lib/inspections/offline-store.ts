@@ -13,6 +13,8 @@ export interface StoredPhoto {
   id: string;
   inspectionId: string;
   target: Record<string, unknown>;
+  /** Set for a marked-up copy: the URL of the original photo. */
+  markupOf?: string;
   blob: Blob;
   name: string;
   createdAt: number;
@@ -68,18 +70,34 @@ export async function listPendingPhotos(inspectionId: string): Promise<StoredPho
 
 const draftKey = (inspectionId: string) => `inspection-draft:${inspectionId}`;
 
-export function saveDraft(inspectionId: string, draft: unknown) {
+export interface LocalCopy<T> {
+  /** When this copy was written (ms). */
+  at: number;
+  draft: T;
+  /** False while it holds edits the server hasn't got yet. */
+  synced: boolean;
+}
+
+/**
+ * The latest version of the inspection on this phone. Kept after a successful save
+ * too, because an offline reload serves the page from the service worker cache,
+ * which can be older than what was typed since.
+ */
+export function saveDraft(inspectionId: string, draft: unknown, synced = false, at = Date.now()) {
   try {
-    localStorage.setItem(draftKey(inspectionId), JSON.stringify({ at: Date.now(), draft }));
+    localStorage.setItem(draftKey(inspectionId), JSON.stringify({ at, draft, synced }));
   } catch {
     // storage full or blocked
   }
 }
 
-export function loadDraft<T>(inspectionId: string): { at: number; draft: T } | null {
+export function loadDraft<T>(inspectionId: string): LocalCopy<T> | null {
   try {
     const raw = localStorage.getItem(draftKey(inspectionId));
-    return raw ? (JSON.parse(raw) as { at: number; draft: T }) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalCopy<T>>;
+    if (!parsed || typeof parsed.at !== "number" || !parsed.draft) return null;
+    return { at: parsed.at, draft: parsed.draft, synced: parsed.synced ?? false };
   } catch {
     return null;
   }
@@ -101,6 +119,7 @@ const MAX_EDGE = 1600;
  * and lets the PDF embed them. Falls back to the original if the browser can't decode it.
  */
 export async function compressPhoto(file: Blob): Promise<Blob> {
+  // Re-encoding through a canvas also drops EXIF, including the phone's GPS position.
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
