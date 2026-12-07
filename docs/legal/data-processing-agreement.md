@@ -6,7 +6,7 @@ This Data Processing Agreement ("DPA") forms part of the Let Flow Customer Terms
 "Agreement") between:
 
 - **[Agency legal name]**, company number [number], of [address] (the "Customer"); and
-- **Northfold Tech Limited**, trading as Let Flow, a company registered in England and Wales with company number 17623115, of [registered office address] ("Let Flow").
+- **Northfold Tech Limited**, trading as Let Flow, a company registered in England and Wales with company number 17623115, of Jabel House, Timmy's Lane, Darlington, DL2 2AJ ("Let Flow").
 
 It applies whenever Let Flow processes Customer Personal Data in providing the Services.
 

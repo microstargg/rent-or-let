@@ -29,7 +29,7 @@ registration number, privacy inbox) for each agency so it appears on the notice.
 ## Still to do by Let Flow (not code)
 
 - Redo the ICO fee self-assessment for Northfold Tech Limited (the earlier no-fee result was for Ben as a sole trader). Pay the fee if it says so and add the number everywhere.
-- Fill in the registered office address and privacy email (the entity is Northfold Tech Limited, company number 17623115), then sign the order form, terms and DPA with PMS.
+- Fill in the privacy email (the entity is Northfold Tech Limited, company number 17623115, registered office Jabel House, Timmy's Lane, Darlington, DL2 2AJ), then sign the order form, terms and DPA with PMS.
 - Accept the Vercel, Neon and Resend DPAs (and Twilio, Google, Stripe before turning them on).
 - Turn on multi-factor sign-in for Vercel, Neon, GitHub, Resend and the domain registrar.
 - Ask PMS for their legal name, ICO number and privacy email, and add them to `tenants/pms/site.ts` under `site.legal`.
@@ -37,4 +37,4 @@ registration number, privacy inbox) for each agency so it appears on the notice.
 
 ## Placeholders
 
-Text in `[square brackets]` must be filled in, for example `[registered office address]` and `[ICO registration number]`.
+Text in `[square brackets]` must be filled in, for example `[ICO registration number]`.

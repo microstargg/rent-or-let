@@ -4,7 +4,7 @@
 **controller** (its own business data) and one as a **processor** (for agencies). Update it when
 a new feature, provider or customer changes what is processed. Last reviewed: 3 December 2026.
 
-**Organisation:** Northfold Tech Limited, trading as Let Flow (company number 17623115), [registered office address]. **Contact:** [privacy@letflow.app].
+**Organisation:** Northfold Tech Limited, trading as Let Flow (company number 17623115), registered office Jabel House, Timmy's Lane, Darlington, DL2 2AJ. **Contact:** [privacy@letflow.app].
 **ICO registration:** [number]. **Data protection officer:** not required: Let Flow does not
 carry out large-scale monitoring or large-scale special category processing.
 
