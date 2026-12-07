@@ -258,6 +258,8 @@ export const complaints = pgTable("complaints", {
   status: text("status").notNull().default("open"),
   priority: text("priority").notNull().default("medium"),
   source: text("source").notNull().default("website"),
+  /** "general" or "data_protection" (Data (Use and Access) Act: acknowledge within 30 days). */
+  category: text("category").notNull().default("general"),
   slaDueAt: timestamp("sla_due_at", { withTimezone: true }),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

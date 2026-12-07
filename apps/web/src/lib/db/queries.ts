@@ -636,6 +636,7 @@ export async function insertComplaint(data: {
   subject: string;
   description: string;
   source?: string;
+  category?: string;
   slaDueAt?: Date;
 }) {
   await ensureAgency();
@@ -649,6 +650,7 @@ export async function insertComplaint(data: {
     status: "open",
     priority: "medium",
     source: data.source ?? "website",
+    category: data.category ?? "general",
     slaDueAt: data.slaDueAt,
   }).returning({ id: complaints.id });
   return row ?? null;
@@ -675,6 +677,15 @@ export async function updateComplaint(
     .where(and(eq(complaints.id, id), agencyEq(complaints.agencyId)))
     .returning();
   return row ?? null;
+}
+
+/** Tag a complaint as general or data protection. */
+export async function setComplaintCategory(id: string, category: "general" | "data_protection") {
+  await ensureAgency();
+  await db
+    .update(complaints)
+    .set({ category })
+    .where(and(eq(complaints.id, id), agencyEq(complaints.agencyId)));
 }
 
 export async function getComplaintById(id: string) {

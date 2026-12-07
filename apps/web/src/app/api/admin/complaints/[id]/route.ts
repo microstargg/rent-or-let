@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApi } from "@/lib/api-auth";
-import { getComplaintById, updateComplaint } from "@/lib/db/queries";
+import { getComplaintById, setComplaintCategory, updateComplaint } from "@/lib/db/queries";
 import { actorOf, logActivity } from "@/lib/db/queries/activity";
 import { parseJsonBody } from "@/lib/api-validation";
 
@@ -25,6 +25,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       resolved_at: z.string().nullable().optional(),
       response: z.string().trim().max(5000).optional(),
       response_kind: z.enum(["response", "note"]).optional(),
+      category: z.enum(["general", "data_protection"]).optional(),
     })
   );
   if (parsed.error) return parsed.error;
@@ -46,6 +47,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       propertyId: complaint.propertyId,
       action: "complaint.status",
       summary: STATUS_TEXT[body.status] ?? body.status,
+    });
+  }
+
+  if (body.category && body.category !== complaint.category) {
+    await setComplaintCategory(id, body.category);
+    await logActivity(actor, {
+      entityType: "complaint",
+      entityId: id,
+      propertyId: complaint.propertyId,
+      action: "complaint.category",
+      summary: body.category === "data_protection" ? "Marked as a data protection complaint" : "No longer marked as data protection",
     });
   }
 
