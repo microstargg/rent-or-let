@@ -2,8 +2,8 @@
 
 **DRAFT for solicitor review. Not legal advice.**
 
-These terms (the "Agreement") are between **[Let Flow legal entity]**, company number [number],
-registered office [address] ("Let Flow", "we"), and the letting agency named on the Order Form
+These terms (the "Agreement") are between **Northfold Tech Limited**, trading as Let Flow, a company registered in England and Wales
+with company number 17623115, registered office [registered office address] ("Let Flow", "we"), and the letting agency named on the Order Form
 (the "Customer", "you"). They apply from the date you sign the Order Form or first use the
 Services, whichever is earlier.
 

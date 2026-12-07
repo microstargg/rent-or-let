@@ -7,8 +7,9 @@ Last updated [date].
 
 ## Who we are
 
-[Let Flow legal entity] ("Let Flow", "we") makes property management software for UK letting
-agencies. Company number [number], registered office [address]. We are registered with the
+Let Flow is a trading name of Northfold Tech Limited ("Let Flow", "we"), which makes property
+management software for UK letting agencies. Northfold Tech Limited is registered in England and
+Wales, company number 17623115, registered office [registered office address]. We are registered with the
 Information Commissioner's Office under number [ICO registration number].
 
 Contact us about privacy at [privacy@letflow.app].

@@ -6,7 +6,7 @@ GDPR Article 28 needs a written contract even during a free trial.
 
 | | |
 | --- | --- |
-| **Supplier** | [Let Flow legal entity: "Ben [surname] trading as Let Flow" or "Northfold Ltd trading as Let Flow", company number [number]], [address] |
+| **Supplier** | Northfold Tech Limited trading as Let Flow, registered in England and Wales, company number 17623115, [registered office address] |
 | **Customer** | [PMS legal name, e.g. "[name] trading as Property Management Services" or "[company] Ltd"], company number [if any], 11 Kings Road, North Ormesby, Middlesbrough TS3 6NG |
 | **Customer contacts** | Contract and notices: [name, email]. Data protection: [name, email]. Admin users: [names] |
 | **Services** | Let Flow office system, landlord, tenant and contractor portals, and agency website at pms.letflow.app, as described in the Customer Terms |

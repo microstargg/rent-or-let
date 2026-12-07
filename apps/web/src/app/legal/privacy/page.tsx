@@ -146,7 +146,7 @@ export default async function PortalPrivacyPage() {
         <li>HMRC, the police or other authorities where we are legally required to</li>
         <li>
           Service providers who run systems for us, such as our property management software
-          (LetFlow) and its hosting, database, email, text message and payment providers. They
+          (Let Flow) and its hosting, database, email, text message and payment providers. They
           only act on our instructions, under written contracts.
         </li>
       </ul>
@@ -201,8 +201,9 @@ export default async function PortalPrivacyPage() {
 
       <h2>Who runs this portal</h2>
       <p>
-        This portal runs on LetFlow, property management software that {name} uses. LetFlow
-        processes data only on our instructions, under a written data processing agreement. Our
+        This portal runs on Let Flow, property management software that {name} uses. Let Flow
+        is a trading name of Northfold Tech Limited, registered in England and Wales, company
+        number 17623115. Let Flow processes data only on our instructions, under a written data processing agreement. Our
         data is stored in the UK.
       </p>
 

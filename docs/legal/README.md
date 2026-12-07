@@ -28,14 +28,13 @@ registration number, privacy inbox) for each agency so it appears on the notice.
 
 ## Still to do by Let Flow (not code)
 
-- Pay the ICO data protection fee (tier 1, £52 or £47 by direct debit) and add the number everywhere.
-- Fill in the legal entity, address and privacy email, then sign the order form, terms and DPA with PMS.
+- Redo the ICO fee self-assessment for Northfold Tech Limited (the earlier no-fee result was for Ben as a sole trader). Pay the fee if it says so and add the number everywhere.
+- Fill in the registered office address and privacy email (the entity is Northfold Tech Limited, company number 17623115), then sign the order form, terms and DPA with PMS.
 - Accept the Vercel, Neon and Resend DPAs (and Twilio, Google, Stripe before turning them on).
 - Turn on multi-factor sign-in for Vercel, Neon, GitHub, Resend and the domain registrar.
 - Ask PMS for their legal name, ICO number and privacy email, and add them to `tenants/pms/site.ts` under `site.legal`.
-- Have a solicitor review the customer terms and DPA (liability cap, sole trader or Northfold Ltd).
+- Have a solicitor review the customer terms and DPA (liability cap; contracting entity is Northfold Tech Limited).
 
 ## Placeholders
 
-Text in `[square brackets]` must be filled in, for example `[Let Flow legal entity]`,
-`[company number]` and `[ICO registration number]`.
+Text in `[square brackets]` must be filled in, for example `[registered office address]` and `[ICO registration number]`.
