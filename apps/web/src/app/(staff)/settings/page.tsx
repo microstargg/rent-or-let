@@ -168,6 +168,11 @@ export default async function AdminSettingsPage({
                 requirePrsNumber={full?.settings.require_prs_number ?? false}
                 landlordComplianceEmails={full?.settings.landlord_compliance_emails ?? false}
               />
+              <LinkCard
+                href="/settings/data-requests"
+                title="Data requests"
+                text="Someone asked for a copy of their data, or for it to be deleted? Export or erase everything held about them."
+              />
               <InspectionPhrasesSettingsCard
                 initial={full?.settings.inspection_phrases ?? null}
                 defaults={DEFAULT_INSPECTION_PHRASES}

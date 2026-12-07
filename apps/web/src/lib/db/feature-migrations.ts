@@ -374,6 +374,12 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
 )`,
     ],
   },
+  {
+    // drizzle/0028_data_protection.sql
+    name: "data_protection",
+    probe: `SELECT ${col("complaints", "category")} AS ok`,
+    statements: [`ALTER TABLE complaints ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'general'`],
+  },
 ];
 
 const pendingByUrl = new Map<string, Promise<void>>();

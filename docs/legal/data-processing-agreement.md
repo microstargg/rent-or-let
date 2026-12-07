@@ -6,7 +6,7 @@ This Data Processing Agreement ("DPA") forms part of the Let Flow Customer Terms
 "Agreement") between:
 
 - **[Agency legal name]**, company number [number], of [address] (the "Customer"); and
-- **[Let Flow legal entity]**, company number [number], of [address] ("Let Flow").
+- **Northfold Tech Limited**, trading as Let Flow, a company registered in England and Wales with company number 17623115, of Jabel House, Timmy's Lane, Darlington, DL2 2AJ ("Let Flow").
 
 It applies whenever Let Flow processes Customer Personal Data in providing the Services.
 
@@ -139,21 +139,58 @@ If this DPA conflicts with the Agreement, this DPA wins in relation to Customer 
 
 ## Annex 2: Technical and organisational measures
 
-*Let Flow to confirm each item is true before signing.*
+Checked against the code and hosting settings on 3 December 2026. Items marked **[Ben to
+confirm]** must be done or checked before signing, because a signed promise that isn't true is
+itself a breach.
 
-- Hosting on Vercel and Neon, which hold SOC 2 Type II reports; all traffic over HTTPS with HSTS
-- Data encrypted at rest by the hosting and database providers
-- Each agency's data separated by agency in the database, with separate databases where an
-  agency requires it
-- Staff, landlord and tenant access controlled by role; access to the office system needs a
-  staff profile approved by an agency admin
-- Secrets held in server-side environment variables, never in the browser
-- Uploaded files stored under unguessable names
-- Security headers including X-Frame-Options, X-Content-Type-Options and Permissions-Policy
-- Point-in-time database backups held by Neon
-- Access to production limited to named Let Flow personnel with multi-factor authentication
-- Breach response procedure with Customer notification within 48 hours
-- Dependencies kept up to date and reviewed for known vulnerabilities
+**Where data lives**
+
+- Databases on Neon in AWS London (`eu-west-2`). Application servers run in Vercel's London region (`lhr1`).
+- ID, Right to Rent, renter, certificate, inspection and repair files are kept in a private store
+  in London. Staff and portal users reach them only through signed-in requests that check access;
+  they never have a public link. Only property marketing photos are public.
+- Data is encrypted in transit (HTTPS with HSTS) and at rest by Neon and Vercel.
+
+**Who can see what**
+
+- Each agency's data is kept apart by agency in the database, and can be given its own database.
+- Staff, landlord, tenant and contractor access is role based. Every office page and staff API
+  checks the role on the server.
+- Staff join only through an invite link that matches their email address and expires after 7 days.
+  Only agency admins can invite admins or change settings, bank feeds, payouts and exports.
+- Passwords are handled by Neon Auth. Resetting a password signs out all other sessions.
+- Production access is limited to named Let Flow personnel. Vercel, Neon, GitHub, Resend and the
+  domain registrar accounts are protected by multi-factor authentication **[Ben to confirm]**.
+
+**Protecting the service**
+
+- Rate limits on public forms (enquiries, viewings, applications, complaints) and the public API.
+  Sign-in attempts are limited by Neon Auth.
+- Security headers, including a Content Security Policy, X-Frame-Options, X-Content-Type-Options
+  and Permissions-Policy.
+- Uploaded images are checked by file content, not just by name.
+- Secrets are held in server-side environment variables, never sent to the browser.
+- Dependencies are updated and checked for known vulnerabilities (`npm audit`) at each release.
+  The last full security review was on 1 December 2026.
+
+**Resilience**
+
+- Neon keeps point-in-time restore history for **[6 hours on the current plan; confirm, or
+  upgrade for a longer window]**. Deleted data leaves backups when that window passes.
+- The demo system is separate from live agency data.
+
+**Retention and deletion**
+
+- A weekly job applies the retention schedule. It deletes only for agencies that have agreed to
+  it in writing, and otherwise reports what it would delete.
+- Staff can export, anonymise or erase one person's data to answer data subject requests.
+
+**If something goes wrong**
+
+- A written breach procedure (`breach-procedure.md`), with notice to the Customer within 48 hours
+  and a breach log.
+- AI features are off unless switched on. When on, they use paid API terms only, and ID and Right
+  to Rent documents are never sent to AI.
 
 ## Annex 3: Sub-processors
 
