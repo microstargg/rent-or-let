@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getTenant } from "@repo/config/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, sessionHasStaffArea } from "@/lib/api-auth";
 import { createNotice, endTenancy } from "@/lib/db/queries";
 import {
   addGuarantor,
@@ -137,6 +137,9 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+/** Tenancy actions that change money: only staff with Finance access. */
+const FINANCE_ACTIONS = new Set<string>(["payment_plan", "apply_credit", "refund_credit", "opening_balance", "rent_schedule"]);
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -148,6 +151,12 @@ export async function PATCH(
   const parsed = await parseJsonBody(request, actionSchema);
   if (parsed.error) return parsed.error;
   const body = parsed.data;
+  if (FINANCE_ACTIONS.has(body.action) && !(await sessionHasStaffArea(session, "finance"))) {
+    return NextResponse.json(
+      { error: "Changing rent, credit or arrears plans needs Finance access. Ask an agency admin." },
+      { status: 403 }
+    );
+  }
 
   const actor = actorOf(session);
   let propertyId: string | null | undefined;

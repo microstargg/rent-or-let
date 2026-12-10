@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { getDefaultBranch, getBranchWithSettings, getStaffProfileById, listStaffInvites, listStaffProfiles } from "@/lib/db/queries";
-import { requireStaffSession, requireStaffPage } from "@/lib/auth/server";
+import { redirect } from "next/navigation";
+import { getDefaultBranch, getBranchWithSettings, listStaffInvites, listStaffProfiles } from "@/lib/db/queries";
+import { requireStaffPageProfile } from "@/lib/auth/server";
 import { AgencySettingsClient } from "@/components/admin/agency-settings-client";
 import { StaffTeamClient } from "@/components/admin/staff-team-client";
 import { RegulatorySettingsClient } from "@/components/admin/regulatory-settings-client";
 import { MoneySettingsClient } from "@/components/admin/money-settings-client";
 import { ReviewRequestSettingsCard } from "@/components/admin/review-request-settings";
 import { AdminPageHeader } from "@/components/admin/admin-page";
+import { isWebsiteEditorEnabled } from "@/lib/db/queries/website";
 import { getLateFeeRules, getManagementFeePercent } from "@/lib/branch-settings";
 import { isSmsConfigured } from "@/lib/sms/send";
 import { cn } from "@/lib/utils";
@@ -44,17 +46,19 @@ export default async function AdminSettingsPage({
 }: {
   searchParams: Promise<{ section?: string }>;
 }) {
-  await requireStaffPage();
+  // Agency settings are for admins. Other staff only choose their own notifications.
+  const { session, profile: me } = await requireStaffPageProfile();
+  if (me.role !== "admin") redirect("/settings/notifications");
   const { section: raw } = await searchParams;
   const section: SectionId = SECTIONS.some((s) => s.id === raw) ? (raw as SectionId) : "agency";
 
-  const [branch, session] = await Promise.all([getDefaultBranch(), requireStaffSession()]);
+  const branch = await getDefaultBranch();
   const full = branch ? await getBranchWithSettings(branch.id) : null;
   const inboundDomain = process.env.RESEND_INBOUND_DOMAIN ?? "";
-  const [staff, invites, me] = await Promise.all([
+  const [staff, invites, websiteEditor] = await Promise.all([
     listStaffProfiles(),
     listStaffInvites(),
-    session?.user?.id ? getStaffProfileById(session.user.id) : null,
+    isWebsiteEditorEnabled(),
   ]);
   const guide = section === "agency" && branch && me?.role === "admin" ? await loadSetupGuide(branch.id) : null;
 
@@ -121,8 +125,9 @@ export default async function AdminSettingsPage({
             <StaffTeamClient
               staff={staff}
               invites={invites}
-              currentUserId={session?.user?.id ?? null}
-              canManage={me?.role === "admin"}
+              currentUserId={session.user.id}
+              canManage
+              areas={websiteEditor ? ["finance", "website"] : ["finance"]}
             />
           )}
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, sessionHasStaffArea } from "@/lib/api-auth";
 import { createLandlord, listLandlords, getDefaultBranch } from "@/lib/db/queries";
 import { parseJsonBody } from "@/lib/api-validation";
 import { landlordMoneyFields } from "@/lib/finance/landlord-fields";
@@ -28,15 +28,19 @@ const schema = z.object({
 });
 
 export async function GET() {
-  const { error } = await requireAdminApi();
+  const { session, error } = await requireAdminApi();
   if (error) return error;
   const branch = await getDefaultBranch();
   const rows = await listLandlords(branch?.id);
+  // Landlord bank details are Finance.
+  if (!(await sessionHasStaffArea(session, "finance"))) {
+    return NextResponse.json(rows.map((r) => ({ ...r, bankDetails: null })));
+  }
   return NextResponse.json(rows);
 }
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { session, error } = await requireAdminApi();
   if (error) return error;
 
   const branch = await getDefaultBranch();
@@ -47,6 +51,7 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, schema);
   if (parsed.error) return parsed.error;
   const body = parsed.data;
+  if (!(await sessionHasStaffArea(session, "finance"))) delete body.bank_details;
   const row = await createLandlord({
     branchId: branch.id,
     firstName: body.first_name,

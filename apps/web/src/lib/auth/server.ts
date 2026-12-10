@@ -6,7 +6,9 @@ import {
   getRenterProfileByUserId,
   getLandlordProfileByUserId,
   ensureStaffMembership,
+  getStaffProfileById,
 } from "@/lib/db/queries";
+import { hasStaffArea, staffAreasFor, type StaffArea } from "@/lib/staff-access";
 
 export { auth };
 
@@ -56,3 +58,28 @@ export const requireStaffPage = cache(async () => {
   if (!session) redirect("/login?error=no-staff-access");
   return session;
 });
+
+/** The signed-in person's staff row (once per request), or a redirect to login. */
+export const requireStaffPageProfile = cache(async () => {
+  const session = await requireStaffPage();
+  const profile = await getStaffProfileById(session.user.id);
+  if (!profile) redirect("/login?error=no-staff-access");
+  return { session, profile, areas: staffAreasFor(profile) };
+});
+
+/**
+ * Page guard for a locked area such as Finance. Call it in place of requireStaffPage()
+ * on that area's pages. People without the area see a short "ask an admin" page.
+ */
+export async function requireStaffArea(area: StaffArea) {
+  const me = await requireStaffPageProfile();
+  if (!hasStaffArea(me.profile, area)) redirect(`/no-access?area=${area}`);
+  return me;
+}
+
+/** Page guard for admin-only pages. */
+export async function requireAdminPage() {
+  const me = await requireStaffPageProfile();
+  if (me.profile.role !== "admin") redirect("/no-access?area=admin");
+  return me;
+}

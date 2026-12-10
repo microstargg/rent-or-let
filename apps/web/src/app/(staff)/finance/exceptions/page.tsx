@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import {
   listPaymentExceptions,
   getDefaultBranch,
@@ -25,7 +25,7 @@ import { BankMismatchActions, TickNotInBankActions } from "@/components/admin/ba
 import { BANK_MISMATCH, listTicksNotInBank, listUnmatchedBankCredits } from "@/lib/db/queries/bank-check";
 
 export default async function AdminExceptionsPage() {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const branch = await getDefaultBranch();
   const rows = branch ? await listPaymentExceptions(branch.id) : [];
   const [openInvoices, tenancyRows] = branch

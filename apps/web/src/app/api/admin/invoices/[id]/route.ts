@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { markInvoicePaid, markInvoicePartialPaid } from "@/lib/db/queries";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const { id } = await params;

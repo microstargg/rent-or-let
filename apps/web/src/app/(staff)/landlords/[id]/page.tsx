@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffPageProfile } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLandlordById } from "@/lib/db/queries";
@@ -37,7 +37,8 @@ const SERVICE_LEVEL: Record<string, string> = {
 };
 
 export default async function LandlordPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaffPage();
+  const { areas } = await requireStaffPageProfile();
+  const finance = areas.finance;
   const { id } = await params;
   const landlord = await getLandlordById(id);
   if (!landlord) notFound();
@@ -70,6 +71,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
             <AdminEntityDialog triggerLabel="Edit details" title="Edit landlord" triggerVariant="outline" triggerSize="sm">
               <LandlordForm
                 compact
+                showBank={finance}
                 initial={{
                   id: landlord.id,
                   firstName: landlord.firstName,
@@ -83,7 +85,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
                   lettingFee: landlord.lettingFee,
                   nrlStatus: landlord.nrlStatus,
                   nrlApprovalRef: landlord.nrlApprovalRef,
-                  bankDetails: landlord.bankDetails,
+                  bankDetails: finance ? landlord.bankDetails : null,
                 }}
               />
             </AdminEntityDialog>
@@ -95,6 +97,8 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
       <StatGrid>
         <StatPill label="Properties" value={overview.properties.length} hint={`${letCount} let`} />
         <StatPill label="Rent a month" value={formatMoney(monthlyRent, { pence: false })} hint="Current tenancies" />
+        {finance && (
+          <>
         <StatPill
           label="Owed now"
           value={formatMoney(Math.max(0, overview.balance))}
@@ -107,6 +111,8 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
           value={lastPayout ? formatMoney(lastPayout.amount) : "—"}
           hint={lastPayout ? formatDay(lastPayout.paidAt) : "None yet"}
         />
+          </>
+        )}
       </StatGrid>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -156,6 +162,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
             )}
           </AdminSection>
 
+          {finance && (
           <AdminSection title="Money" description="Latest lines on the landlord's account, newest first.">
             {overview.ledger.length ? (
               <AdminTable headers={["Date", "What", "Amount"]}>
@@ -175,11 +182,13 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
               <AdminEmptyState title="Nothing on the account yet" />
             )}
           </AdminSection>
+          )}
 
           <AdminSection title="Emails" description="Emails to and from this landlord, newest first.">
             <EmailHistory emails={emails} />
           </AdminSection>
 
+          {finance && (
           <AdminSection title="Statements">
             {overview.statements.length ? (
               <ul className="divide-y rounded-xl border bg-card">
@@ -198,6 +207,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
               <AdminEmptyState title="No statements yet" description="They're made on Month end." />
             )}
           </AdminSection>
+          )}
         </div>
 
         <div className="space-y-6">
@@ -216,6 +226,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
             )}
           </section>
 
+          {finance && (
           <section className="rounded-xl border bg-card p-4">
             <h2 className="font-semibold">Payouts</h2>
             {overview.payouts.length ? (
@@ -231,6 +242,7 @@ export default async function LandlordPage({ params }: { params: Promise<{ id: s
               <p className="mt-2 text-sm text-muted-foreground">No payouts yet.</p>
             )}
           </section>
+          )}
 
           <section>
             <h2 className="mb-2 font-semibold">Activity</h2>

@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffPageProfile } from "@/lib/auth/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -40,7 +40,8 @@ export default async function AdminLandlordsPage({
 }: {
   searchParams: Promise<{ q?: string; sort?: string; page?: string; filter?: string }>;
 }) {
-  await requireStaffPage();
+  const { areas } = await requireStaffPageProfile();
+  const finance = areas.finance;
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const sort = params.sort === "name" ? "name" : "newest";
@@ -57,7 +58,10 @@ export default async function AdminLandlordsPage({
   const branch = await getDefaultBranch();
   const settings = branch ? await getBranchWithSettings(branch.id) : null;
   const ids = rows.map((r) => r.landlord.id);
-  const [portal, balances] = await Promise.all([landlordPortalStatuses(ids), landlordBalancesById(ids)]);
+  const [portal, balances] = await Promise.all([
+    landlordPortalStatuses(ids),
+    finance ? landlordBalancesById(ids) : Promise.resolve(new Map<string, number>()),
+  ]);
 
   const baseHref = listBaseHref("/landlords", {
     q: q || null,
@@ -84,7 +88,7 @@ export default async function AdminLandlordsPage({
               title="Add landlord"
               description="Create a new landlord record."
             >
-              <LandlordForm compact />
+              <LandlordForm compact showBank={finance} />
             </AdminEntityDialog>
           </>
         }
@@ -126,7 +130,13 @@ export default async function AdminLandlordsPage({
       <AdminSection title="Landlords">
         {rows.length ? (
           <>
-            <AdminTable headers={["Name", "Contact", "Properties", "Owed now", "Portal", "Actions"]}>
+            <AdminTable
+              headers={
+                finance
+                  ? ["Name", "Contact", "Properties", "Owed now", "Portal", "Actions"]
+                  : ["Name", "Contact", "Properties", "Portal", "Actions"]
+              }
+            >
               {rows.map(({ landlord, propertyCount }) => (
                 <tr key={landlord.id} className="row-link">
                   <td className="px-4 py-3">
@@ -147,9 +157,11 @@ export default async function AdminLandlordsPage({
                     </div>
                   </td>
                   <td className="px-4 py-3 tabular-nums">{propertyCount}</td>
-                  <td className="px-4 py-3 tabular-nums">
-                    {(balances.get(landlord.id) ?? 0) > 0.004 ? formatMoney(balances.get(landlord.id)) : <span className="text-muted-foreground">—</span>}
-                  </td>
+                  {finance && (
+                    <td className="px-4 py-3 tabular-nums">
+                      {(balances.get(landlord.id) ?? 0) > 0.004 ? formatMoney(balances.get(landlord.id)) : <span className="text-muted-foreground">—</span>}
+                    </td>
+                  )}
                   <td className={`px-4 py-3 text-sm ${PORTAL_LABEL[portal.get(landlord.id) ?? "none"].className}`}>
                     {PORTAL_LABEL[portal.get(landlord.id) ?? "none"].text}
                   </td>
@@ -163,6 +175,7 @@ export default async function AdminLandlordsPage({
                       >
                         <LandlordForm
                           compact
+                          showBank={finance}
                           initial={{
                             id: landlord.id,
                             firstName: landlord.firstName,
@@ -176,7 +189,7 @@ export default async function AdminLandlordsPage({
                             lettingFee: landlord.lettingFee,
                             nrlStatus: landlord.nrlStatus,
                             nrlApprovalRef: landlord.nrlApprovalRef,
-                            bankDetails: landlord.bankDetails,
+                            bankDetails: finance ? landlord.bankDetails : null,
                           }}
                         />
                       </AdminEntityDialog>

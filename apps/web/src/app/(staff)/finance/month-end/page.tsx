@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { getMonthEndOverview, monthPeriod, shiftMonth } from "@/lib/db/queries/month-end";
@@ -156,7 +156,7 @@ export default async function MonthEndPage({
     bank_error?: string;
   }>;
 }) {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const params = await searchParams;
   const period = monthPeriod(params.month);
   const branch = await getDefaultBranch();

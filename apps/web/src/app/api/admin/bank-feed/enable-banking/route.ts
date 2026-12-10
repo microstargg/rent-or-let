@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { requireAdminApi, requireAgencyAdminApi } from "@/lib/api-auth";
+import { requireAgencyAdminApi, requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { ensureAgency } from "@/lib/db/agency-scope";
 import {
@@ -29,7 +29,7 @@ function errorResponse(err: unknown) {
 
 /** GET — list banks the customer can pick from. */
 export async function GET() {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
   const slug = await ensureAgency();
   const branch = await getDefaultBranch();

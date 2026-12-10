@@ -31,9 +31,11 @@ interface LandlordFormProps {
   initial?: PersonFormValues;
   onSuccess?: () => void;
   compact?: boolean;
+  /** Bank details are Finance: hidden (and not sent) for staff without it. */
+  showBank?: boolean;
 }
 
-export function LandlordForm({ initial, onSuccess, compact }: LandlordFormProps) {
+export function LandlordForm({ initial, onSuccess, compact, showBank = true }: LandlordFormProps) {
   const router = useRouter();
   const closeDialog = useEntityDialogClose();
   const [loading, setLoading] = useState(false);
@@ -64,11 +66,13 @@ export function LandlordForm({ initial, onSuccess, compact }: LandlordFormProps)
       letting_fee: fd.get("letting_fee") ? Number(fd.get("letting_fee")) : null,
       nrl_status: fd.get("nrl_status") || null,
       nrl_approval_ref: fd.get("nrl_approval_ref") || null,
-      bank_details: {
-        account_name: String(fd.get("bank_account_name") ?? ""),
-        sort_code: String(fd.get("bank_sort_code") ?? ""),
-        account_number: String(fd.get("bank_account_number") ?? ""),
-      },
+      ...(showBank && {
+        bank_details: {
+          account_name: String(fd.get("bank_account_name") ?? ""),
+          sort_code: String(fd.get("bank_sort_code") ?? ""),
+          account_number: String(fd.get("bank_account_number") ?? ""),
+        },
+      }),
     };
     const res = await fetch(
       isEdit ? `/api/admin/landlords/${initial!.id}` : "/api/admin/landlords",
@@ -171,6 +175,7 @@ export function LandlordForm({ initial, onSuccess, compact }: LandlordFormProps)
         <Label htmlFor="nrl_approval_ref">HMRC NRL approval reference</Label>
         <Input id="nrl_approval_ref" name="nrl_approval_ref" defaultValue={initial?.nrlApprovalRef ?? ""} />
       </div>
+      {showBank && (
       <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
         <legend className="mb-1 text-sm font-medium">Bank account for payouts</legend>
         <div>
@@ -197,6 +202,7 @@ export function LandlordForm({ initial, onSuccess, compact }: LandlordFormProps)
           />
         </div>
       </fieldset>
+      )}
       <div className="sm:col-span-2">
         <Label htmlFor="notes">Notes</Label>
         <Input id="notes" name="notes" defaultValue={initial?.notes ?? ""} />

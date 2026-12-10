@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffPageProfile } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBranchWithSettings, getDefaultBranch, listRenters } from "@/lib/db/queries";
@@ -61,7 +61,9 @@ export default async function TenancyDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string; serve?: string }>;
 }) {
-  await requireStaffPage();
+  const { areas } = await requireStaffPageProfile();
+  // Without Finance, the Money tab is read-only: the rent account, but no changes.
+  const finance = areas.finance;
   const { id } = await params;
   const { tab, serve } = await searchParams;
   const detail = await getTenancyDetail(id);
@@ -250,6 +252,7 @@ export default async function TenancyDetailPage({
       countTone: "danger",
       content: (
         <>
+          {finance ? (
           <AdminSection
             title="Rent and pay day"
             description="How often the tenant pays and when. Rent is raised from this each morning."
@@ -264,6 +267,11 @@ export default async function TenancyDetailPage({
               ended={ended}
             />
           </AdminSection>
+          ) : (
+            <p className="mt-4 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+              You can see the rent account here. Changing rent, pay day, credit or arrears plans needs Finance access, which an agency admin can turn on for you.
+            </p>
+          )}
           <AdminSection
             title="Rent account"
             description="Every charge and payment, newest first. The balance is what the tenant owes after each line."
@@ -296,6 +304,8 @@ export default async function TenancyDetailPage({
               <p className="text-sm text-muted-foreground">Nothing charged or paid yet.</p>
             )}
           </AdminSection>
+          {finance && (
+            <>
           <AdminSection title="Rent arrears" description="Agree a repayment plan. Automatic reminders are switched on in Settings.">
             <TenancyArrearsPanel
               tenancyId={tenancy.id}
@@ -319,6 +329,8 @@ export default async function TenancyDetailPage({
               frequency={schedule.frequency}
             />
           </AdminSection>
+            </>
+          )}
         </>
       ),
     },

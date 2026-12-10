@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch, listLandlordStatements } from "@/lib/db/queries";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ export default async function LandlordStatementsPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const { q: rawQ } = await searchParams;
   const q = (rawQ ?? "").trim().toLowerCase();
   const branch = await getDefaultBranch();

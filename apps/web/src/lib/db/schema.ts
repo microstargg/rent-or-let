@@ -54,6 +54,8 @@ export const staffProfiles = pgTable(
     email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     role: text("role").notNull().default("staff"),
+    /** Locked areas for this person, e.g. { finance: false }. See lib/staff-access.ts (drizzle/0029). */
+    access: jsonb("access").notNull().default({}),
     /** Email and in-app notification choices, see lib/notifications/preferences.ts */
     notificationPrefs: jsonb("notification_prefs").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -73,6 +75,8 @@ export const staffInvites = pgTable(
     email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     role: text("role").notNull().default("staff"),
+    /** Access the person gets when they accept (drizzle/0029). */
+    access: jsonb("access").notNull().default({}),
     /** One-time link token emailed to the invitee (drizzle/0027). */
     token: text("token"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
