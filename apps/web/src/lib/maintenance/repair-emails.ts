@@ -124,7 +124,7 @@ const REPLY_HELP_CONTRACTOR =
 /** The job email to the contractor: details, access, and how to answer by replying. */
 export async function emailContractorJob(
   workOrderId: string,
-  opts: { kind?: "new" | "updated" } = {}
+  opts: { kind?: "new" | "updated" | "not_done"; note?: string } = {}
 ): Promise<SendOutcome> {
   const job = await loadJob(workOrderId);
   if (!job) return { sent: false, reason: "not-found" };
@@ -133,8 +133,9 @@ export async function emailContractorJob(
   if (!contractor.email) return { sent: false, reason: "no-email" };
 
   const ref = repairRef(ticket.ticket.id);
-  const updated = opts.kind === "updated";
-  const subject = `${updated ? "Job updated" : "New job"}: ${ticket.ticket.summary} (${ref})`;
+  const updated = opts.kind === "updated" || opts.kind === "not_done";
+  const notDone = opts.kind === "not_done";
+  const subject = `${notDone ? "Job not finished" : updated ? "Job updated" : "New job"}: ${ticket.ticket.summary} (${ref})`;
   const tenantName = [ticket.renterFirstName, ticket.renterLastName].filter(Boolean).join(" ");
   const details = [
     { label: "Property", value: ticket.propertyAddress },
@@ -170,8 +171,20 @@ export async function emailContractorJob(
         : [];
       return renderRepairEmail({
         agencyName: agencyName(),
-        heading: updated ? "A job you have with us has changed" : "We have a job for you",
-        paragraphs: [`Hello ${contractor.name},`, updated ? "Here are the latest details for this job." : "Could you take on this repair for us?"],
+        heading: notDone
+          ? "This job isn't finished yet"
+          : updated
+            ? "A job you have with us has changed"
+            : "We have a job for you",
+        paragraphs: [
+          `Hello ${contractor.name},`,
+          notDone
+            ? "We've checked the job and it still needs some work. Please let us know when you can go back."
+            : updated
+              ? "Here are the latest details for this job."
+              : "Could you take on this repair for us?",
+          ...(opts.note ? [opts.note] : []),
+        ],
         details,
         buttons,
         footnote: reply
@@ -214,6 +227,14 @@ export async function emailTenantUpdate(ticketId: string, message: string): Prom
           : undefined,
       }),
   });
+}
+
+/** The ticket was closed because the work is done. A reply reopens it. */
+export async function emailTenantFixed(ticketId: string): Promise<SendOutcome> {
+  return emailTenantUpdate(
+    ticketId,
+    "Good news: we've marked this repair as fixed. If it's still a problem, just reply to this email and we'll pick it up again."
+  );
 }
 
 /** Tell the tenant when a contractor has booked a visit. */

@@ -1,4 +1,5 @@
 import { and, desc, eq, ilike, or, sql, type AnyColumn } from "drizzle-orm";
+import { TICKET_STATUS_LABEL } from "@/lib/maintenance/job-stage";
 import { db } from "@/lib/db";
 import { agencyEq, ensureAgency } from "@/lib/db/agency-scope";
 import { contractors, landlords, properties, renters, tenancies, tickets } from "@/lib/db/schema";
@@ -122,7 +123,7 @@ export async function globalSearch(raw: string): Promise<SearchHit[]> {
     hits.push({ kind: "tenancy", id: t.id, title: `Payment ref ${t.ref}`, detail: `${t.address} · ${t.status}`, href: `/tenancies/${t.id}` });
   }
   for (const t of repairs) {
-    hits.push({ kind: "repair", id: t.id, title: t.summary, detail: `${t.address} · ${t.status.replaceAll("_", " ")}`, href: `/tickets/${t.id}` });
+    hits.push({ kind: "repair", id: t.id, title: t.summary, detail: `${t.address} · ${TICKET_STATUS_LABEL[t.status] ?? t.status}`, href: `/tickets/${t.id}` });
   }
   for (const c of trades) {
     hits.push({ kind: "contractor", id: c.id, title: c.name, detail: c.trade, href: `/contractors` });
