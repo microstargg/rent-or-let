@@ -32,6 +32,31 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-10",
+    date: "2026-12-10",
+    title: "Choose who can see Finance",
+    summary: "Lock the money side of Let Flow to the one or two people who handle it.",
+    sections: [
+      {
+        heading: "New",
+        items: [
+          {
+            title: "Access ticks for each staff member",
+            body: "Admins can now untick Finance for anyone on the team. Without it, Month end, Invoices, Balances, Payouts, statements, Reports and landlord bank details leave their menu and they can't open them. They can still see whether a tenant has paid on the tenancy's Money tab, so they can answer calls. If the website editor is on, Website has its own tick too. Everyone already on the team keeps the access they had, and new invites start with Finance off.",
+            where: "Settings > Team",
+            href: "/settings?section=team",
+          },
+          {
+            title: "Settings are for admins",
+            body: "Agency settings are now admin-only. Other staff still choose their own emails and alerts under My notifications.",
+            where: "My notifications",
+            href: "/settings/notifications",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-04b",
     date: "2026-12-04",
     title: "Data requests and data protection complaints",

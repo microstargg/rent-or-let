@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireStaffSession, requireLandlordSession } from "@/lib/auth/server";
+import { getStaffProfileById } from "@/lib/db/queries";
+import { hasStaffArea } from "@/lib/staff-access";
 import { statementTotalsForDownload } from "@/lib/db/queries/landlord-finance";
 import {
   contentDispositionAttachment,
@@ -27,7 +29,18 @@ export async function authorizeStatementDownload(row: {
   landlordId: string;
 }): Promise<{ ok: true } | { ok: false; response: NextResponse }> {
   const staff = await requireStaffSession();
-  if (staff) return { ok: true };
+  if (staff) {
+    // Landlord statements are Finance; staff without it are told why.
+    const me = await getStaffProfileById(staff.user.id);
+    if (hasStaffArea(me, "finance")) return { ok: true };
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "You don't have Finance access. Ask an agency admin to turn it on." },
+        { status: 403 }
+      ),
+    };
+  }
 
   const landlord = await requireLandlordSession();
   if (landlord?.profile.profile.landlordId === row.landlordId) return { ok: true };

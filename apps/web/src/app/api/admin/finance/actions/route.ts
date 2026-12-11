@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import {
   getDefaultBranch,
   applyLateFeesForBranch,
@@ -28,7 +28,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const branch = await getDefaultBranch();

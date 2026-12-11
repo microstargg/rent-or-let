@@ -6,6 +6,7 @@ import { DASHBOARD_LIST_LIMIT, loadDashboard } from "@/lib/dashboard";
 import { getRentCheck } from "@/lib/db/queries/rent-check";
 import { londonToday } from "@/lib/finance/rent-schedule";
 import { RentCheckCard } from "@/components/admin/rent-check-card";
+import { hasStaffArea } from "@/lib/staff-access";
 import { SetupGuideCard } from "@/components/admin/setup-guide-card";
 import { loadSetupGuide } from "@/lib/setup-guide";
 import { Button } from "@/components/ui/button";
@@ -176,10 +177,12 @@ export default async function AdminDashboardPage() {
   }
 
   const rentToday = londonToday(now);
-  const [d, rent, profile] = await Promise.all([
+  const profile = me ? await getStaffProfileById(me) : null;
+  // Money cards (arrears, payments to check, rent due) only for people with Finance.
+  const finance = hasStaffArea(profile, "finance");
+  const [d, rent] = await Promise.all([
     loadDashboard(branch.id, me, now),
-    getRentCheck(branch.id, rentToday),
-    me ? getStaffProfileById(me) : null,
+    finance ? getRentCheck(branch.id, rentToday) : Promise.resolve(null),
   ]);
   // Admins only: hidden once every step is done or an admin hides it.
   const guide = profile?.role === "admin" ? await loadSetupGuide(branch.id) : null;
@@ -231,7 +234,7 @@ export default async function AdminDashboardPage() {
   ];
 
   const attention = [
-    <ActionList
+    finance && <ActionList
       key="arrears"
       title="Arrears"
       seeAllHref="/finance/arrears"
@@ -270,7 +273,7 @@ export default async function AdminDashboardPage() {
         urgent: h.step.state === "overdue",
       }))}
     />,
-    <ActionList
+    finance && <ActionList
       key="payments"
       title="Payments to check"
       seeAllHref="/finance/exceptions"
@@ -333,10 +336,9 @@ export default async function AdminDashboardPage() {
 
   const hasYourDay = myDue > 0 || d.viewingsToday.length > 0;
   const hasAttention =
-    d.arrears.length +
+    (finance ? d.arrears.length + d.exceptions.length : 0) +
       d.certificates.length +
       d.hazards.length +
-      d.exceptions.length +
       d.overdueInspections.length +
       d.unassignedTasks.length +
       d.newEnquiryCount +
@@ -354,7 +356,8 @@ export default async function AdminDashboardPage() {
 
       {showGuide && <SetupGuideCard steps={guide.steps} />}
 
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={`mt-6 grid grid-cols-2 gap-3 ${finance ? "lg:grid-cols-4" : ""}`}>
+        {finance && (
         <Headline
           label="Arrears"
           value={formatCurrency(d.arrearsTotal)}
@@ -366,6 +369,7 @@ export default async function AdminDashboardPage() {
           href="/finance/arrears"
           tone={d.arrearsSevere ? "danger" : d.arrears.length ? "warning" : "success"}
         />
+        )}
         <Headline
           label="Certificates"
           value={d.certificates.length}
@@ -384,6 +388,7 @@ export default async function AdminDashboardPage() {
           href="/jobs/board?view=mine"
           tone={myOverdue ? "danger" : myDue ? "warning" : "success"}
         />
+        {finance && (
         <Headline
           label="Payments to check"
           value={d.exceptions.length}
@@ -391,6 +396,7 @@ export default async function AdminDashboardPage() {
           href="/finance/exceptions"
           tone={d.exceptions.length ? "warning" : "success"}
         />
+        )}
       </div>
 
       {alerts.length > 0 && (
@@ -407,12 +413,14 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
-      <RentCheckCard
-        today={rentToday}
-        dueToday={rent.dueToday}
-        overdue={rent.overdue}
-        overdueTotal={rent.overdueTotal}
-      />
+      {rent && (
+        <RentCheckCard
+          today={rentToday}
+          dueToday={rent.dueToday}
+          overdue={rent.overdue}
+          overdueTotal={rent.overdueTotal}
+        />
+      )}
 
       {!hasYourDay && !hasAttention ? (
         <div className="mt-8 rounded-xl border border-dashed bg-muted/20 px-6 py-10 text-center">

@@ -20,6 +20,7 @@ import {
 import { ensureAgencyMembershipSchema } from "@/lib/db/ensure-schema";
 import type { Property, PropertyImage } from "@/types";
 import { listingDetailsFromMetadata } from "@/lib/listings/listing-details";
+import { DEFAULT_INVITE_ACCESS, parseStaffAccess, type StaffAccess } from "@/lib/staff-access";
 
 function mapProperty(
   row: typeof properties.$inferSelect,
@@ -822,6 +823,7 @@ export async function listStaffInvites() {
       email: staffInvites.email,
       fullName: staffInvites.fullName,
       role: staffInvites.role,
+      access: staffInvites.access,
       expiresAt: staffInvites.expiresAt,
       createdAt: staffInvites.createdAt,
     })
@@ -834,12 +836,15 @@ export async function addStaffMember(data: {
   email: string;
   fullName: string;
   role?: "admin" | "staff";
+  /** Locked areas, e.g. { finance: false }. Ignored for admins. */
+  access?: StaffAccess;
 }) {
   await ensureAgency();
   await ensureAgencyMembershipSchema();
   const email = normalizeStaffEmail(data.email);
   const fullName = data.fullName.trim();
   const role = data.role === "admin" ? "admin" : "staff";
+  const access = role === "admin" ? {} : parseStaffAccess(data.access ?? DEFAULT_INVITE_ACCESS);
   if (!email || !fullName) {
     throw new Error("Email and name are required");
   }
@@ -861,10 +866,10 @@ export async function addStaffMember(data: {
   const expiresAt = new Date(Date.now() + STAFF_INVITE_DAYS * 24 * 60 * 60 * 1000);
   const [invite] = await db
     .insert(staffInvites)
-    .values({ agencyId: currentAgencyId(), email, fullName, role, token, expiresAt })
+    .values({ agencyId: currentAgencyId(), email, fullName, role, access, token, expiresAt })
     .onConflictDoUpdate({
       target: [staffInvites.agencyId, staffInvites.email],
-      set: { fullName, role, token, expiresAt, createdAt: new Date() },
+      set: { fullName, role, access, token, expiresAt, createdAt: new Date() },
     })
     .returning();
   return { status: "invited" as const, invite, token };
@@ -875,6 +880,17 @@ export async function updateStaffRole(id: string, role: "admin" | "staff") {
   const [row] = await db
     .update(staffProfiles)
     .set({ role })
+    .where(and(eq(staffProfiles.id, id), agencyEq(staffProfiles.agencyId)))
+    .returning();
+  return row ?? null;
+}
+
+/** Sets which locked areas (Finance, Website) a staff member can open. */
+export async function updateStaffAccess(id: string, access: StaffAccess) {
+  await ensureAgency();
+  const [row] = await db
+    .update(staffProfiles)
+    .set({ access: parseStaffAccess(access) })
     .where(and(eq(staffProfiles.id, id), agencyEq(staffProfiles.agencyId)))
     .returning();
   return row ?? null;
@@ -937,6 +953,7 @@ export async function acceptStaffInvite(token: string, userId: string, email: st
       email: normalizeStaffEmail(email),
       fullName: invite.fullName,
       role: invite.role,
+      access: parseStaffAccess(invite.access),
     })
     .onConflictDoNothing();
   await db.delete(staffInvites).where(and(eq(staffInvites.id, invite.id), agencyEq(staffInvites.agencyId)));

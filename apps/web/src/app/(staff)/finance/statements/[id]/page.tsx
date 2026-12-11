@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLandlordStatementForView } from "@/lib/db/queries";
@@ -15,7 +15,7 @@ export default async function AdminStatementPreviewPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const { id } = await params;
   const view = await getLandlordStatementForView(id);
   if (!view) notFound();

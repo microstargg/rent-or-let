@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch, getLandlordStatementData } from "@/lib/db/queries";
 
 function csvEscape(s: string) {
@@ -8,7 +8,7 @@ function csvEscape(s: string) {
 }
 
 export async function GET(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const branch = await getDefaultBranch();

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch, getBankFeedSummary } from "@/lib/db/queries";
 import { matchPendingBankTransactions } from "@/lib/bank-feed/sync";
 
@@ -8,7 +8,7 @@ import { matchPendingBankTransactions } from "@/lib/bank-feed/sync";
  * POST — rematch unmatched imported transactions
  */
 export async function GET() {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const branch = await getDefaultBranch();
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const branch = await getDefaultBranch();

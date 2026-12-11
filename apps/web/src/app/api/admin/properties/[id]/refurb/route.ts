@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, sessionHasStaffArea } from "@/lib/api-auth";
 import { parseJsonBody } from "@/lib/api-validation";
 import { getPropertyById } from "@/lib/db/queries";
 import { actorOf } from "@/lib/db/queries/activity";
@@ -84,6 +84,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = await parseJsonBody(request, schema);
   if (parsed.error) return parsed.error;
   const body = parsed.data;
+  // Moving the landlord's refurb fund is Finance.
+  if ((body.action === "fund_rule" || body.action === "fund_move") && !(await sessionHasStaffArea(session, "finance"))) {
+    return NextResponse.json({ error: "Moving refurb fund money needs Finance access. Ask an agency admin." }, { status: 403 });
+  }
   const actor = actorOf(session);
 
   // Every project action must be on a project of this property.

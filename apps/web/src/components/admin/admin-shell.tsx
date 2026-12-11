@@ -14,11 +14,14 @@ import { openCookieSettings } from "@/components/compliance/cookie-consent";
 export function AdminShell({
   email,
   showWebsite,
+  areas,
   children,
 }: {
   email: string;
   /** Paid website editor switched on for this agency. */
   showWebsite?: boolean;
+  /** What this person can open; see lib/staff-access.ts. */
+  areas: { finance: boolean; website: boolean; isAdmin: boolean };
   children: React.ReactNode;
 }) {
   const { shortName, productName } = useTenant();
@@ -63,7 +66,13 @@ export function AdminShell({
       renderNav={(onNavigate) => (
         <>
           <GlobalSearchTrigger variant="bar" />
-          <AdminNav onNavigate={onNavigate} showWebsite={showWebsite} />
+          <AdminNav
+            onNavigate={onNavigate}
+            showWebsite={showWebsite}
+            finance={areas.finance}
+            website={areas.website}
+            isAdmin={areas.isAdmin}
+          />
         </>
       )}
     >
