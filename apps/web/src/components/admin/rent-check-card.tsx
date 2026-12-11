@@ -70,64 +70,69 @@ function RentRow({ item, today }: { item: RentCheckItem; today: string }) {
           {late > 0 && <span className="text-red-700">{` · ${late} ${late === 1 ? "day" : "days"} late`}</span>}
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <span className="tabular-nums font-medium">
+      {/* Amount on the left, actions pinned to the right so the buttons line up on every row
+          however long the amount text is ("£150.00 left"). */}
+      <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
+        <span className="flex flex-col whitespace-nowrap leading-tight tabular-nums font-medium sm:flex-row sm:items-baseline sm:gap-1">
           {formatMoney(paid ? item.amount : item.outstanding)}
-          {item.status === "partial" && <span className="font-normal text-muted-foreground"> left</span>}
+          {item.status === "partial" && <span className="text-xs font-normal text-muted-foreground sm:text-sm">left to pay</span>}
         </span>
-        {paid ? (
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-0.5 text-xs font-medium",
-              item.bankConfirmed ? "bg-emerald-100 text-emerald-800" : "bg-emerald-50 text-emerald-700"
-            )}
-          >
-            {item.bankConfirmed ? "Received · bank confirmed" : "Received"}
-          </span>
-        ) : mode === "part" ? (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const value = Number(amount);
-              if (!Number.isFinite(value) || value <= 0) {
-                setError("Enter an amount above £0");
-                return;
-              }
-              void record(
-                value >= item.outstanding - 0.004 ? { action: "mark_paid" } : { action: "partial_pay", amount: value }
-              );
-            }}
-          >
-            <label className="sr-only" htmlFor={`rc-${item.invoiceId}`}>
-              Amount received
-            </label>
-            <Input
-              id={`rc-${item.invoiceId}`}
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="h-8 w-28"
-            />
-            <Button type="submit" size="sm" disabled={busy}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("idle")}>
-              Cancel
-            </Button>
-          </form>
-        ) : (
-          <>
-            <Button type="button" size="sm" disabled={busy} onClick={() => void record({ action: "mark_paid" })}>
-              {busy ? "Saving…" : "Yes, it's in"}
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setMode("part")}>
-              Different amount
-            </Button>
-          </>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {paid ? (
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                item.bankConfirmed ? "bg-emerald-100 text-emerald-800" : "bg-emerald-50 text-emerald-700"
+              )}
+            >
+              {item.bankConfirmed ? "Received · bank confirmed" : "Received"}
+            </span>
+          ) : mode === "part" ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = Number(amount);
+                if (!Number.isFinite(value) || value <= 0) {
+                  setError("Enter an amount above £0");
+                  return;
+                }
+                void record(
+                  value >= item.outstanding - 0.004 ? { action: "mark_paid" } : { action: "partial_pay", amount: value }
+                );
+              }}
+            >
+              <label className="sr-only" htmlFor={`rc-${item.invoiceId}`}>
+                Amount received
+              </label>
+              <Input
+                id={`rc-${item.invoiceId}`}
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="h-8 w-28"
+              />
+              <Button type="submit" size="sm" disabled={busy}>
+                Save
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setMode("idle")}>
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <>
+              <Button type="button" size="sm" disabled={busy} onClick={() => void record({ action: "mark_paid" })}>
+                {busy ? "Saving…" : "Yes, it's in"}
+              </Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setMode("part")}>
+                <span className="sm:hidden">Other amount</span>
+                <span className="hidden sm:inline">Different amount</span>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       {error && <p className="text-sm text-red-600 sm:basis-full">{error}</p>}
     </li>
