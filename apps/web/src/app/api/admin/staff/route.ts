@@ -12,6 +12,7 @@ import {
   listStaffProfiles,
   removeStaffInvite,
   removeStaffMember,
+  updateStaffAccess,
   updateStaffRole,
 } from "@/lib/db/queries";
 
@@ -23,10 +24,14 @@ export async function GET() {
   return NextResponse.json({ staff, invites });
 }
 
+/** { finance: false } locks Finance; leave an area out (or true) for access. */
+const accessSchema = z.object({ finance: z.boolean().optional(), website: z.boolean().optional() }).strict();
+
 const postSchema = z.object({
   email: z.string().email(),
   fullName: z.string().min(1).max(120),
   role: z.enum(["admin", "staff"]).optional(),
+  access: accessSchema.optional(),
 });
 
 export async function POST(request: Request) {
@@ -73,13 +78,21 @@ async function requireTeamAdmin() {
   return { me, error: null };
 }
 
-const patchSchema = z.object({ id: z.string().min(1), role: z.enum(["admin", "staff"]) });
+const patchSchema = z.union([
+  z.object({ id: z.string().min(1), role: z.enum(["admin", "staff"]) }),
+  z.object({ id: z.string().min(1), access: accessSchema }),
+]);
 
 export async function PATCH(request: Request) {
   const { me, error } = await requireTeamAdmin();
   if (error) return error;
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Pick a role" }, { status: 400 });
+  if ("access" in parsed.data) {
+    const row = await updateStaffAccess(parsed.data.id, parsed.data.access);
+    if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json(row);
+  }
   const { id, role } = parsed.data;
   if (role === "staff") {
     const admins = (await listStaffProfiles()).filter((s) => s.role === "admin");

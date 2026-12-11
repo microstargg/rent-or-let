@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getLandlordById } from "@/lib/db/queries";
 import { csvResponse, landlordTaxSummaryCsv } from "@/lib/finance/tax-summary-csv";
 import { taxYearOf } from "@/lib/finance/tax";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
   const { id } = await params;
   const landlord = await getLandlordById(id);

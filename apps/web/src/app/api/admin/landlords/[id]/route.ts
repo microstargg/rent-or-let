@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireAdminApi, sessionHasStaffArea } from "@/lib/api-auth";
 import { updateLandlord, deleteLandlord } from "@/lib/db/queries";
 import { parseJsonBody } from "@/lib/api-validation";
 import { landlordMoneyFields } from "@/lib/finance/landlord-fields";
@@ -31,13 +31,15 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error } = await requireAdminApi();
+  const { session, error } = await requireAdminApi();
   if (error) return error;
 
   const { id } = await params;
   const parsed = await parseJsonBody(request, schema);
   if (parsed.error) return parsed.error;
   const body = parsed.data;
+  // Landlord bank details are Finance: other staff can't change them.
+  if (!(await sessionHasStaffArea(session, "finance"))) delete body.bank_details;
   const row = await updateLandlord(id, {
     ...(body.first_name && { firstName: body.first_name }),
     ...(body.last_name && { lastName: body.last_name }),

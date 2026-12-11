@@ -4,6 +4,8 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { PendingInspectionSync } from "@/components/inspections/pending-inspection-sync";
 import { ensureAgencyMembershipSchema, ensureJobInvoiceSchema } from "@/lib/db/ensure-schema";
 import { isWebsiteEditorEnabled } from "@/lib/db/queries/website";
+import { getStaffProfileById } from "@/lib/db/queries";
+import { staffAreasFor } from "@/lib/staff-access";
 
 export default async function AdminLayout({
   children,
@@ -27,10 +29,11 @@ export default async function AdminLayout({
     console.error("[admin] failed to apply job invoice schema", err);
   }
 
-  const showWebsite = await isWebsiteEditorEnabled();
+  const [showWebsite, me] = await Promise.all([isWebsiteEditorEnabled(), getStaffProfileById(session.user.id)]);
+  const areas = { ...staffAreasFor(me), isAdmin: me?.role === "admin" };
 
   return (
-    <AdminShell email={session.user.email} showWebsite={showWebsite}>
+    <AdminShell email={session.user.email} showWebsite={showWebsite} areas={areas}>
       <PendingInspectionSync />
       {children}
     </AdminShell>

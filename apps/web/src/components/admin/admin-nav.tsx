@@ -91,11 +91,35 @@ const navSections: SidebarNavSection[] = [
 /** Shown only when Let Flow has switched on the website editor for this agency. */
 const websiteItem = { href: "/website", label: "Website", icon: Globe };
 
-export function AdminNav({ onNavigate, showWebsite }: { onNavigate?: () => void; showWebsite?: boolean }) {
-  const sections = showWebsite
-    ? navSections.map((section) =>
-        section.label === "Lettings" ? { ...section, items: [...section.items, websiteItem] } : section
-      )
-    : navSections;
+export function AdminNav({
+  onNavigate,
+  showWebsite,
+  finance = true,
+  website = true,
+  isAdmin = true,
+}: {
+  onNavigate?: () => void;
+  showWebsite?: boolean;
+  /** This person has Finance access (finance pages and Reports). */
+  finance?: boolean;
+  /** This person has Website access. */
+  website?: boolean;
+  /** Settings is admin-only; other staff get their own notification settings. */
+  isAdmin?: boolean;
+}) {
+  const sections = navSections
+    .filter((section) => finance || section.label !== "Finance")
+    .map((section) => {
+      let items = section.items;
+      if (section.label === "Lettings" && showWebsite && website) items = [...items, websiteItem];
+      if (!finance) items = items.filter((i) => i.href !== "/reports");
+      if (!isAdmin) {
+        items = items.map((i) =>
+          i.href === "/settings" ? { ...i, href: "/settings/notifications", label: "My notifications" } : i
+        );
+      }
+      return items === section.items ? section : { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
   return <SidebarNav sections={sections} onNavigate={onNavigate} />;
 }

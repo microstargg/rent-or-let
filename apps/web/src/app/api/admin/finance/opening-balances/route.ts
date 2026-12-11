@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch, getTenancyById } from "@/lib/db/queries";
 import { setOpeningBalance } from "@/lib/db/queries/tenant-credit";
 import { actorOf, logActivity } from "@/lib/db/queries/activity";
@@ -23,7 +23,7 @@ const bodySchema = z.object({
 
 /** Opening balances for many tenancies at once, when a client moves over from another agent. */
 export async function POST(request: Request) {
-  const { session, error } = await requireAdminApi();
+  const { session, error } = await requireStaffAreaApi("finance");
   if (error) return error;
   const branch = await getDefaultBranch();
   if (!branch) return NextResponse.json({ error: "No branch" }, { status: 400 });

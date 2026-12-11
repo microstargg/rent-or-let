@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch } from "@/lib/db/queries";
 import { loadAgencyReports } from "@/lib/reports/agency-reports";
@@ -12,7 +12,7 @@ function pct(n: number | null): string {
 }
 
 export default async function ReportsPage() {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const branch = await getDefaultBranch();
   if (!branch) {
     return <AdminEmptyState title="No branch set up yet" />;

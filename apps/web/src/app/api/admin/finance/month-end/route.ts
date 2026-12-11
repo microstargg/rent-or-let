@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import {
   reopenOutgoingTransaction,
@@ -9,7 +9,7 @@ import { saveClientAccountCheck } from "@/lib/db/queries/client-account";
 import { monthPeriod } from "@/lib/db/queries/month-end";
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
   const branch = await getDefaultBranch();
   if (!branch) return NextResponse.json({ error: "No branch" }, { status: 400 });

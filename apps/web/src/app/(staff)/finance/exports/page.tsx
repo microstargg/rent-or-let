@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { getDefaultBranch, listLandlords } from "@/lib/db/queries";
 import { listNrlWithholdLandlords } from "@/lib/db/queries/landlord-finance";
@@ -9,7 +9,7 @@ import { nrlTaxDue, previousNrlQuarter, summariseForTax, taxYearOf, taxYearRange
 import { displayPersonName } from "@/lib/person-name";
 
 export default async function FinanceExportsPage() {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const branch = await getDefaultBranch();
   const quarter = previousNrlQuarter(new Date());
   const [landlordRows, nrlRows] = branch

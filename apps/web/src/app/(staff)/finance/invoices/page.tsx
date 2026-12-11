@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { listInvoices, getDefaultBranch, allocatedTotalsForInvoices } from "@/lib/db/queries";
 import { InvoiceMarkPaid } from "@/components/admin/invoice-mark-paid";
@@ -47,7 +47,7 @@ export default async function AdminInvoicesPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; month?: string; page?: string }>;
 }) {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const sp = await searchParams;
   const filter = ((FILTERS.some((f) => f.value === sp.status) || sp.status === "all"
     ? sp.status

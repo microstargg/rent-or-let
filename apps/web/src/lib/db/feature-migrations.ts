@@ -380,6 +380,15 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
     probe: `SELECT ${col("complaints", "category")} AS ok`,
     statements: [`ALTER TABLE complaints ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'general'`],
   },
+  {
+    // drizzle/0029_staff_access.sql
+    name: "staff_access",
+    probe: `SELECT (${col("staff_profiles", "access")} AND (to_regclass('public.staff_invites') IS NULL OR ${col("staff_invites", "access")})) AS ok`,
+    statements: [
+      `ALTER TABLE staff_profiles ADD COLUMN IF NOT EXISTS access jsonb NOT NULL DEFAULT '{}'::jsonb`,
+      `ALTER TABLE IF EXISTS staff_invites ADD COLUMN IF NOT EXISTS access jsonb NOT NULL DEFAULT '{}'::jsonb`,
+    ],
+  },
 ];
 
 const pendingByUrl = new Map<string, Promise<void>>();

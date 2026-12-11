@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaffSession } from "@/lib/auth/server";
 import { getStaffProfileById } from "@/lib/db/queries";
 import { isWebsiteEditorEnabled } from "@/lib/db/queries/website";
+import { hasStaffArea } from "@/lib/staff-access";
 
 /**
  * Website area API guard: signed-in staff, on an agency with the paid editor switched
@@ -18,6 +19,14 @@ export async function requireWebsiteEditor() {
     } as const;
   }
   const me = await getStaffProfileById(session.user.id);
+  if (!hasStaffArea(me, "website")) {
+    return {
+      error: NextResponse.json(
+        { error: "You don't have Website access. Ask an agency admin to turn it on." },
+        { status: 403 }
+      ),
+    } as const;
+  }
   return {
     error: null,
     session,

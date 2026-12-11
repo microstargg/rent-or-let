@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/api-auth";
+import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import {
   importStatementCsvForBranch,
@@ -16,7 +16,7 @@ function isPdf(file: File): boolean {
 }
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { error } = await requireStaffAreaApi("finance");
   if (error) return error;
 
   const branch = await getDefaultBranch();

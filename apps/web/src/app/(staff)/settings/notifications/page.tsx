@@ -25,11 +25,13 @@ export default async function NotificationSettingsPage() {
         title="Notifications"
         description="The bell shows jobs assigned to you, tasks due, emergency repairs, new applications and certificate alerts. Choose which emails you also get."
       />
-      <p className="mt-4 text-sm">
-        <Link href="/settings" className="text-muted-foreground hover:text-foreground">
-          ← Agency settings
-        </Link>
-      </p>
+      {profile?.role === "admin" && (
+        <p className="mt-4 text-sm">
+          <Link href="/settings" className="text-muted-foreground hover:text-foreground">
+            ← Agency settings
+          </Link>
+        </p>
+      )}
       <div className="mt-6 max-w-xl">
         <NotificationSettingsClient
           email={profile?.email ?? session.user.email}

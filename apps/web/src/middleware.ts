@@ -45,6 +45,7 @@ const AUTH_REQUIRED_PREFIXES = [
   "/settings",
   "/reports",
   "/updates",
+  "/no-access",
 ];
 
 export default async function middleware(request: NextRequest) {

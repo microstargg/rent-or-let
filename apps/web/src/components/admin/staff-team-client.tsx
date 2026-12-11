@@ -4,12 +4,20 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DEFAULT_INVITE_ACCESS,
+  STAFF_AREAS,
+  parseStaffAccess,
+  type StaffAccess,
+  type StaffArea,
+} from "@/lib/staff-access";
 
 type StaffRow = {
   id: string;
   email: string;
   fullName: string;
   role: string;
+  access?: unknown;
 };
 
 type InviteRow = {
@@ -17,31 +25,52 @@ type InviteRow = {
   email: string;
   fullName: string;
   role: string;
+  access?: unknown;
 };
+
+const ALL_AREAS = STAFF_AREAS.map((a) => a.id);
+
+/** Every area as true/false, for checkboxes and the API. */
+function fullAccess(raw: unknown, areas: readonly StaffArea[]): Record<StaffArea, boolean> {
+  const locked = parseStaffAccess(raw);
+  return Object.fromEntries(areas.map((a) => [a, locked[a] !== false])) as Record<StaffArea, boolean>;
+}
+
+function accessSummary(role: string, raw: unknown, areas: readonly StaffArea[]): string {
+  if (role === "admin") return "everything";
+  const on = fullAccess(raw, areas);
+  const labels = STAFF_AREAS.filter((a) => areas.includes(a.id) && on[a.id]).map((a) => a.label);
+  return labels.length ? `everyday work + ${labels.join(", ")}` : "everyday work only";
+}
 
 export function StaffTeamClient({
   staff: initialStaff,
   invites: initialInvites,
   currentUserId,
   canManage = false,
+  areas = STAFF_AREAS.map((a) => a.id),
 }: {
   staff: StaffRow[];
   invites: InviteRow[];
   currentUserId?: string | null;
   /** Admins can change roles and remove people. */
   canManage?: boolean;
+  /** Locked areas to show ticks for (Website only when the editor is on). */
+  areas?: StaffArea[];
 }) {
   const [staff, setStaff] = useState(initialStaff);
   const [invites, setInvites] = useState(initialInvites);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"admin" | "staff">("staff");
+  const [newAccess, setNewAccess] = useState(() => fullAccess(DEFAULT_INVITE_ACCESS, areas));
+  const areaInfo = STAFF_AREAS.filter((a) => areas.includes(a.id));
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
-  async function change(method: "PATCH" | "DELETE", body: Record<string, string>) {
+  async function change(method: "PATCH" | "DELETE", body: Record<string, unknown>) {
     setRowError(null);
     const res = await fetch("/api/admin/staff", {
       method,
@@ -67,7 +96,7 @@ export function StaffTeamClient({
     const res = await fetch("/api/admin/staff", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, fullName, role }),
+      body: JSON.stringify({ email, fullName, role, access: role === "admin" ? undefined : (newAccess as StaffAccess) }),
     });
     const data = await res.json();
     setLoading(false);
@@ -96,7 +125,8 @@ export function StaffTeamClient({
     <section className="rounded-xl border p-4">
       <h2 className="font-semibold">Team</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Everyone who can sign in to this agency. Admins can change roles and remove people.
+        Everyone who can sign in to this agency. Admins can open everything and change the team. For staff, untick an
+        area to lock it: it leaves their menu and they can&apos;t open it.
       </p>
 
       {(staff.length > 0 || invites.length > 0) && (
@@ -112,6 +142,29 @@ export function StaffTeamClient({
                     {isMe && <span className="font-normal text-muted-foreground"> (you)</span>}
                   </p>
                   <p className="break-all text-xs text-muted-foreground">{row.email}</p>
+                  {row.role === "admin" || !canManage ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">Access: {accessSummary(row.role, row.access, areas)}</p>
+                  ) : (
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      {areaInfo.map((area) => {
+                        // All areas, so a hidden one (Website with the editor off) keeps its setting.
+                        const current = fullAccess(row.access, ALL_AREAS);
+                        return (
+                          <label key={area.id} className="flex items-center gap-1.5 text-xs" title={area.description}>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4"
+                              checked={current[area.id]}
+                              onChange={(e) =>
+                                change("PATCH", { id: row.id, access: { ...current, [area.id]: e.target.checked } })
+                              }
+                            />
+                            {area.label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   {canManage && !isMe ? (
@@ -151,6 +204,7 @@ export function StaffTeamClient({
               <div className="min-w-0">
                 <p className="font-medium">{row.fullName}</p>
                 <p className="break-all text-xs text-muted-foreground">{row.email} · invited, not accepted yet</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Access: {accessSummary(row.role, row.access, areas)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">{row.role === "admin" ? "Admin" : "Staff"}</span>
@@ -199,6 +253,27 @@ export function StaffTeamClient({
             <option value="admin">Admin</option>
           </select>
         </div>
+        {role === "staff" && areaInfo.length > 0 && (
+          <fieldset>
+            <legend className="text-sm font-medium">Access</legend>
+            <div className="mt-1 space-y-2">
+              {areaInfo.map((area) => (
+                <label key={area.id} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4"
+                    checked={newAccess[area.id]}
+                    onChange={(e) => setNewAccess({ ...newAccess, [area.id]: e.target.checked })}
+                  />
+                  <span>
+                    {area.label}
+                    <span className="block text-xs text-muted-foreground">{area.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <Button type="button" size="sm" onClick={addMember} disabled={loading || !email || !fullName}>
           Add to this agency
         </Button>

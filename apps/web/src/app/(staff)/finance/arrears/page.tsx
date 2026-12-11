@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
 import { rentPeriodsNoun } from "@/lib/finance/rent-schedule";
 import { listArrears, getDefaultBranch } from "@/lib/db/queries";
@@ -31,7 +31,7 @@ export default async function BalancesPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  await requireStaffPage();
+  await requireStaffArea("finance");
   const { tab: rawTab } = await searchParams;
   const tab: Tab = TABS.some((t) => t.key === rawTab) ? (rawTab as Tab) : "owing";
   const branch = await getDefaultBranch();
