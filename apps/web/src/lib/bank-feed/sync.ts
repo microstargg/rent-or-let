@@ -6,7 +6,9 @@ import {
   insertBankTransaction,
 } from "@/lib/db/queries/bank-feed";
 import { recordPaymentAndAllocate, getPaymentByExternalRef } from "@/lib/db/queries/finance";
-import { matchBankTransaction } from "@/lib/bank-feed/match";
+import { matchBankTransaction, matchByRules, type MatchRuleInput } from "@/lib/bank-feed/match";
+import { getBankMatchRules } from "@/lib/branch-settings";
+import { getBranchWithSettings } from "@/lib/db/queries/operations";
 import { pairBankLinesWithTicks } from "@/lib/db/queries/bank-check";
 
 function paymentExternalRef(providerTxnId: string): string {
@@ -30,21 +32,28 @@ export async function matchPendingBankTransactions(branchId: string): Promise<{
   );
   const pending = (await listPendingBankTransactions(branchId)).filter((t) => !handled.has(t.id));
   let candidates = await listOpenInvoiceMatchCandidates(branchId);
+  const branch = pending.length ? await getBranchWithSettings(branchId) : null;
+  const rules: MatchRuleInput[] = branch
+    ? getBankMatchRules(branch.settings).map((r) => ({ text: r.text, tenancyId: r.tenancy_id }))
+    : [];
   let matched = 0;
   let exceptions = 0;
   const skipped = 0;
 
   for (const txn of pending) {
     const amount = Number(txn.amount);
-    const result = matchBankTransaction(
-      {
-        amount,
-        description: txn.description,
-        counterparty: txn.counterparty,
-        bookedAt: txn.bookedAt,
-      },
-      candidates
-    );
+    const input = {
+      amount,
+      description: txn.description,
+      counterparty: txn.counterparty,
+      bookedAt: txn.bookedAt,
+    };
+    let result = matchBankTransaction(input, candidates);
+    // A unique payment reference still wins; otherwise the agency's own rules decide.
+    if (result.confidence !== "high") {
+      const byRule = matchByRules(input, rules, candidates);
+      if (byRule) result = byRule;
+    }
 
     if (result.confidence === "high" && result.invoiceId && result.tenancyId) {
       const externalRef = paymentExternalRef(txn.providerTxnId);

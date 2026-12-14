@@ -4,14 +4,21 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
+import { BANKS, findBank, looksLikeOtherBank } from "@/lib/bank-feed/banks";
 
 export function StatementCsvImport({
   title,
   description,
   pdfAllowed = false,
+  bankId,
+  hideHelp = false,
 }: {
   title?: string;
   description?: string;
+  /** The agency's chosen bank: its own download steps and a wrong-bank check. */
+  bankId?: string | null;
+  /** The bank card above already shows the steps. */
+  hideHelp?: boolean;
   /** PDFs are read with AI, so only when AI is on (it's off during the trial). */
   pdfAllowed?: boolean;
 }) {
@@ -46,10 +53,14 @@ export function StatementCsvImport({
         const range = data.from && data.to ? ` (${data.from} to ${data.to})` : "";
         setMessage(
           [
+            data.format ? `Read as ${data.format}.` : null,
             `${data.imported} new line(s)${range}, ${data.duplicates} already imported.`,
             `Money in: ${data.credits} line(s), ${formatMoney(Number(data.creditTotal ?? 0))}. ${data.matched} matched to tenants, ${data.exceptions} sent to Exceptions.`,
             `Money out: ${data.outgoingMatched} matched to payouts or jobs, ${data.outgoingUnmatched} not recognised.`,
-          ].join(" ")
+            typeof data.closingBalance === "number" ? `Closing balance ${formatMoney(data.closingBalance)}.` : null,
+          ]
+            .filter(Boolean)
+            .join(" ")
         );
         setCheck({
           confirmed: Number(data.confirmedTicks ?? 0),
@@ -58,6 +69,12 @@ export function StatementCsvImport({
           notInBank: Number(data.ticksNotInBank ?? 0),
           unmatched: Number(data.exceptions ?? 0),
         });
+        const bank = findBank(bankId);
+        if (bank && looksLikeOtherBank(bank, data.format)) {
+          setWarning(
+            `This looks like a ${data.format} file, but your client account is set to ${bank.name}. If that's the wrong account, nothing is lost: just check the lines below. If you've moved banks, change it on the bank card.`
+          );
+        }
         const read = Number(data.creditTotal ?? 0);
         const printed = data.statementMoneyIn;
         if (typeof printed === "number" && Math.abs(printed - read) > 0.01) {
@@ -76,21 +93,18 @@ export function StatementCsvImport({
 
   return (
     <div className="rounded-xl border bg-card p-4 shadow-sm">
-      <h3 className="font-semibold">{title ?? (pdfAllowed ? "Import bank statement (PDF or CSV)" : "Import bank statement (CSV)")}</h3>
+      <h3 className="font-semibold">{title ?? "Import bank statement"}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {description ??
           (pdfAllowed
-            ? "Upload the PDF statement from your bank, or a CSV / TSV export. PDFs are read automatically and can take up to a minute. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so overlapping date ranges are fine."
-            : "Upload a CSV / TSV export from your online banking. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so overlapping date ranges are fine. Reading PDF statements uses AI, which is switched off during the trial.")}
+            ? "Upload the file from your online banking: CSV, OFX, MT940, camt.053 or a PDF statement (PDFs are read automatically and can take up to a minute). Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so you can export the last 7 days every morning."
+            : "Upload the file from your online banking: CSV, OFX, MT940 or camt.053. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so you can export the last 7 days every morning. Reading PDF statements uses AI, which is switched off during the trial.")}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        A CSV needs <code>Date</code> and <code>Description</code> columns, plus either a signed{" "}
-        <code>Amount</code> or <code>Paid in</code> / <code>Paid out</code>.
-      </p>
+      {!hideHelp && <BankExportHelp />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="file"
-          accept={`${pdfAllowed ? ".pdf,application/pdf," : ""}.csv,text/csv,.tsv,text/tab-separated-values`}
+          accept={`${pdfAllowed ? ".pdf,application/pdf," : ""}.csv,text/csv,.tsv,text/tab-separated-values,.txt,text/plain,.ofx,.qfx,.sta,.mt940,.940,.xml`}
           disabled={loading}
           onChange={(e) => {
             void onFile(e.target.files?.[0] ?? null);
@@ -135,5 +149,24 @@ export function StatementCsvImport({
       {warning && <p className="mt-2 text-sm text-amber-700">{warning}</p>}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
+  );
+}
+
+function BankExportHelp() {
+  return (
+    <details className="mt-1 text-xs text-muted-foreground">
+      <summary className="cursor-pointer text-primary">How to download transactions from your bank</summary>
+      <ul className="mt-2 space-y-1">
+        {BANKS.filter((b) => b.id !== "other").map((b) => (
+          <li key={b.id}>
+            <span className="font-medium text-foreground">{b.name}:</span> {b.steps.slice(1, -1).join(" ")} Choose {b.fileType}.
+          </li>
+        ))}
+        <li>
+          Any other bank: a CSV with a date, a description and either one amount or paid in / paid out columns works.
+          Menu names change now and then; look for Export or Download near the transaction list.
+        </li>
+      </ul>
+    </details>
   );
 }

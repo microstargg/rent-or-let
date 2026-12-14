@@ -19,10 +19,18 @@ import {
   StatPill,
 } from "@/components/admin/admin-page";
 import { StatementCsvImport } from "@/components/admin/statement-csv-import";
+import { BankMatchRules } from "@/components/admin/bank-match-rules";
+import { listBankMatchRules } from "@/lib/db/queries/bank-rules";
 import { isAiConfigured } from "@/lib/ai/client";
 import { formatDay, formatMoney } from "@/lib/utils";
 import { BankMismatchActions, TickNotInBankActions } from "@/components/admin/bank-check-actions";
 import { BANK_MISMATCH, listTicksNotInBank, listUnmatchedBankCredits } from "@/lib/db/queries/bank-check";
+
+/** The bank's own words: the first part of the note made when the line wasn't matched. */
+function bankTextFromNote(note: string | null): string | null {
+  const first = (note ?? "").split(" · ")[0]?.trim();
+  return first && first !== "Bank credit" ? first : null;
+}
 
 export default async function AdminExceptionsPage() {
   await requireStaffArea("finance");
@@ -31,9 +39,9 @@ export default async function AdminExceptionsPage() {
   const [openInvoices, tenancyRows] = branch
     ? await Promise.all([listOpenInvoiceMatchCandidates(branch.id), listTenancies(branch.id)])
     : [[], []];
-  const [ticks, bankCredits] = branch
-    ? await Promise.all([listTicksNotInBank(branch.id), listUnmatchedBankCredits(branch.id)])
-    : [{ coverage: { first: null, last: null }, rows: [] }, []];
+  const [ticks, bankCredits, matchRules] = branch
+    ? await Promise.all([listTicksNotInBank(branch.id), listUnmatchedBankCredits(branch.id), listBankMatchRules(branch.id)])
+    : [{ coverage: { first: null, last: null }, rows: [] }, [], []];
   const bankLinesFor = (amount: number) =>
     bankCredits
       .filter((b) => Math.abs(Number(b.amount) - amount) < 0.011)
@@ -51,6 +59,7 @@ export default async function AdminExceptionsPage() {
     id: c.invoiceId,
     label: `${c.renterName} · ${c.propertyAddress}`,
     remaining: c.remaining,
+    tenancyId: c.tenancyId,
   }));
 
   const under = rows.filter((r) => r.exception.kind === "underpayment").length;
@@ -157,6 +166,7 @@ export default async function AdminExceptionsPage() {
                     exceptionId={exception.id}
                     invoices={invoiceOptions}
                     tenancies={tenancyOptions}
+                    bankDescription={bankTextFromNote(exception.note)}
                     suggestedInvoiceId={
                       ((exception.meta as { suggestedInvoiceId?: string } | null)?.suggestedInvoiceId ??
                         exception.invoiceId) ||
@@ -189,6 +199,16 @@ export default async function AdminExceptionsPage() {
             description="Part payments and bank money we can't match show up here."
           />
         )}
+      </AdminSection>
+
+      <AdminSection
+        title="Matching rules"
+        description="For money that never carries the right reference, like Universal Credit or a parent paying. Bank lines that contain the text go straight to that tenancy's rent on the next upload."
+      >
+        <BankMatchRules
+          rules={matchRules.map((r) => ({ id: r.id, text: r.text, label: r.label }))}
+          tenancies={tenancyOptions}
+        />
       </AdminSection>
 
       <details className="mt-6 rounded-xl border bg-card">
