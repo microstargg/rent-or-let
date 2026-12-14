@@ -189,3 +189,54 @@ export function matchBankTransaction(
 
   return { confidence: "none", invoiceId: null, tenancyId: null, reason: "Ambiguous" };
 }
+
+export interface MatchRuleInput {
+  text: string;
+  tenancyId: string;
+}
+
+/** Lower case, letters and digits only, no spaces: "ROL-AB 12" and "rolab12" compare equal. */
+export function compactMatchText(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * Saved matching rules ("payments that say X are from this tenancy"). The longest rule
+ * text found in the bank line wins; the money goes to that tenancy's oldest open rent.
+ * Returns null when no rule fits or the tenancy has nothing open to pay.
+ */
+export function matchByRules(
+  txn: BankTxnMatchInput,
+  rules: MatchRuleInput[],
+  openInvoices: MatchCandidate[]
+): (MatchResult & { ruleText: string }) | null {
+  if (txn.amount <= 0 || rules.length === 0) return null;
+  const hay = compactMatchText([txn.description ?? "", txn.counterparty ?? ""].join(" "));
+  const hits = rules
+    .filter((r) => compactMatchText(r.text).length >= 3 && hay.includes(compactMatchText(r.text)))
+    .sort((a, b) => compactMatchText(b.text).length - compactMatchText(a.text).length);
+  if (hits.length === 0) return null;
+  const best = hits[0]!;
+  // Two different tenancies with an equally long rule: let a person decide.
+  const tied = hits.filter(
+    (r) => compactMatchText(r.text).length === compactMatchText(best.text).length && r.tenancyId !== best.tenancyId
+  );
+  if (tied.length) return null;
+  const candidate = collapseCandidatesByTenancy(openInvoices).find((c) => c.tenancyId === best.tenancyId);
+  if (!candidate) {
+    return {
+      confidence: "medium",
+      invoiceId: null,
+      tenancyId: best.tenancyId,
+      reason: `Saved rule "${best.text}" (no rent open for this tenancy)`,
+      ruleText: best.text,
+    };
+  }
+  return {
+    confidence: "high",
+    invoiceId: candidate.invoiceId,
+    tenancyId: candidate.tenancyId,
+    reason: `Saved rule "${best.text}"`,
+    ruleText: best.text,
+  };
+}

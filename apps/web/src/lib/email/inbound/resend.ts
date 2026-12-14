@@ -151,7 +151,12 @@ export interface DownloadedAttachment {
 /** Files people attach (photos, invoices). Inline images in signatures are skipped. */
 export async function downloadAttachments(
   emailId: string,
-  opts: { maxBytes: number; maxFiles: number }
+  opts: {
+    maxBytes: number;
+    maxFiles: number;
+    /** Which files to take. Default: photos and PDFs that aren't signature logos. */
+    accept?: (a: { filename: string; contentType: string; size: number; inline: boolean }) => boolean;
+  }
 ): Promise<DownloadedAttachment[]> {
   const list = await resendGet<{
     data: {
@@ -162,12 +167,21 @@ export async function downloadAttachments(
       download_url: string;
     }[];
   }>(`/emails/receiving/${encodeURIComponent(emailId)}/attachments`);
+  const accept =
+    opts.accept ??
+    ((a: { contentType: string; size: number; inline: boolean }) =>
+      /^(image\/|application\/pdf)/i.test(a.contentType) &&
+      // Logos in signatures are tiny inline images.
+      !(a.inline && a.size < 20_000));
   const wanted = (list.data ?? []).filter(
     (a) =>
       a.size <= opts.maxBytes &&
-      /^(image\/|application\/pdf)/i.test(a.content_type) &&
-      // Logos in signatures are tiny inline images.
-      !(a.content_disposition === "inline" && a.size < 20_000)
+      accept({
+        filename: a.filename ?? "",
+        contentType: a.content_type ?? "",
+        size: a.size,
+        inline: a.content_disposition === "inline",
+      })
   );
   const out: DownloadedAttachment[] = [];
   for (const a of wanted.slice(0, opts.maxFiles)) {

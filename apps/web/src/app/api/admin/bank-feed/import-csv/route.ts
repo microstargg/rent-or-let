@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { requireStaffAreaApi } from "@/lib/api-auth";
 import { getDefaultBranch } from "@/lib/db/queries";
 import {
-  importStatementCsvForBranch,
+  importStatementFileForBranch,
   importStatementRowsForBranch,
+  rememberStatement,
 } from "@/lib/bank-feed/csv-import";
 import { parseStatementPdf } from "@/lib/bank-feed/pdf-import";
 import { aiUnavailableMessage, isAiConfigured } from "@/lib/ai/client";
@@ -47,10 +48,14 @@ export async function POST(request: Request) {
         );
       }
       const result = await importStatementRowsForBranch(branch.id, rows, { source: "pdf" });
-      return NextResponse.json({ ok: true, source: "pdf", statementMoneyIn, ...result });
+      await rememberStatement(branch.id, { format: "PDF statement", to: result.to, closingBalance: null, via: "upload" });
+      return NextResponse.json({ ok: true, source: "pdf", format: "PDF statement", statementMoneyIn, ...result });
     }
-    const result = await importStatementCsvForBranch(branch.id, await file.text());
-    return NextResponse.json({ ok: true, source: "csv", ...result });
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json({ error: "That file is over 10 MB. Export a shorter date range." }, { status: 400 });
+    }
+    const result = await importStatementFileForBranch(branch.id, await file.text(), file.name);
+    return NextResponse.json({ ok: true, source: "file", ...result });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Import failed";
     return NextResponse.json({ error: message }, { status: 400 });

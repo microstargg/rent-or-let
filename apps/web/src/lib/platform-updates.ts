@@ -32,6 +32,43 @@ export interface PlatformUpdate {
 
 export const PLATFORM_UPDATES: PlatformUpdate[] = [
   {
+    id: "2026-12-14",
+    date: "2026-12-14",
+    title: "Faster bank statement imports",
+    summary: "Upload the file your bank gives you, as it is, or just email it in.",
+    sections: [
+      {
+        heading: "New",
+        items: [
+          {
+            title: "Pick your bank",
+            body: "Month end now has a client account card. Choose which bank it's with and Let Flow shows that bank's own steps for downloading transactions, the last statement balance, and how many lines are left to sort out. If you upload a file that looks like it came from a different bank, you'll be told.",
+            where: "Finance > Month end, step 1",
+            href: "/finance/month-end",
+          },
+          {
+            title: "Reads your bank's own files",
+            body: "Statement uploads now understand the downloads from NatWest and RBS Bankline, Lloyds, Barclays, HSBC, Santander, Nationwide, Metro, Starling, Tide, Monzo and Revolut, plus OFX, SWIFT MT940 and camt.053 files. No more fixing column names first. After an upload you'll see what the file was read as and its closing balance. There's a short guide to finding the download in each bank.",
+            where: "Finance > Month end, step 1",
+            href: "/finance/month-end",
+          },
+          {
+            title: "Email statements in",
+            body: "Get a private address for your agency and email the statement file to it from your work email. It's imported just like an upload, and you get a reply saying what was matched. Only staff with Finance access can use it.",
+            where: "Finance > Month end, step 1",
+            href: "/finance/month-end",
+          },
+          {
+            title: "Matching rules",
+            body: "For money that never has the right reference, like Universal Credit or a parent paying, tick \"Next time, match payments that say...\" when you match it on Exceptions. From then on it goes straight to that tenant's rent. You can see and delete rules at the bottom of Exceptions.",
+            where: "Finance > Exceptions",
+            href: "/finance/exceptions",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10",
     date: "2026-12-10",
     title: "Choose who can see Finance",
