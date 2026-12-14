@@ -14,7 +14,8 @@ import {
   listWorkOrders,
 } from "@/lib/db/queries";
 import { assignWorkOrder } from "@/lib/db/queries/notifications";
-import { setTicketHazard } from "@/lib/db/queries/tickets";
+import { setTicketHazard, syncTicketStatus } from "@/lib/db/queries/tickets";
+import { mergeWorkOrderMeta } from "@/lib/maintenance/landlord-decision";
 import { actorOf, logActivity } from "@/lib/db/queries/activity";
 import { HAZARD_STEPS, hazardForTicket, type HazardState } from "@/lib/tickets/hazard";
 
@@ -75,9 +76,13 @@ export async function PATCH(
     });
   };
 
+  // Status follows the jobs. By hand you can only close, cancel or reopen.
   if (typeof body.status === "string") {
+    const actions: Record<string, string> = { completed: "closed", cancelled: "cancelled", open: "reopened" };
+    if (!actions[body.status]) return NextResponse.json({ error: "Unknown status" }, { status: 400 });
     await updateTicketStatus(id, body.status);
-    await ticketLog("ticket_status", `status set to ${body.status}`);
+    if (body.status === "open") await syncTicketStatus(id);
+    await ticketLog("ticket_status", actions[body.status]);
     return NextResponse.json({ success: true });
   }
 
@@ -154,19 +159,119 @@ export async function PATCH(
       cost_estimate?: number | null;
       final_cost?: number | null;
       client_charge?: number | null;
+      doer?: "staff" | "contractor";
+      note?: string;
     };
+    const jobOnTicket = async (jobId: string) =>
+      (await listWorkOrders({ ticketId: id })).find((r) => r.workOrder.id === jobId) ?? null;
+    const note = typeof wo.note === "string" ? wo.note.trim().slice(0, 2000) : "";
 
     if (wo.action === "create") {
+      const staffJob = wo.doer === "staff";
+      if (staffJob && !wo.assignee_staff_id) {
+        return NextResponse.json({ error: "Pick who's doing it" }, { status: 400 });
+      }
       const row = await createWorkOrder({
         branchId: branch.id,
         ticketId: id,
-        contractorId: wo.contractor_id,
-        assigneeStaffId: wo.assignee_staff_id || null,
+        contractorId: staffJob ? null : wo.contractor_id,
+        doer: staffJob ? "staff" : "contractor",
+        // A contractor job is overseen by whoever sends it, unless they pick someone else.
+        assigneeStaffId: wo.assignee_staff_id || (staffJob ? null : session?.user.id ?? null),
         scheduledFor: wo.scheduled_for ? new Date(wo.scheduled_for) : null,
         costEstimate: wo.cost_estimate,
         clientCharge: wo.client_charge,
       }, session?.user.id);
       return NextResponse.json(row);
+    }
+
+    // Switch a job between a member of staff and a contractor.
+    if (wo.action === "set_doer" && wo.id) {
+      const job = await jobOnTicket(wo.id);
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      if (wo.doer === "staff") {
+        if (!wo.assignee_staff_id) return NextResponse.json({ error: "Pick who's doing it" }, { status: 400 });
+        if (job.workOrder.contractorId) {
+          await updateWorkOrder(wo.id, { contractorId: null, status: "draft" }, { notifyContractor: false });
+        }
+        await mergeWorkOrderMeta(wo.id, { doer: "staff" });
+        await assignWorkOrder(wo.id, wo.assignee_staff_id, session?.user.id);
+      } else {
+        await mergeWorkOrderMeta(wo.id, { doer: "contractor" });
+        if (wo.contractor_id) await updateWorkOrder(wo.id, { contractorId: wo.contractor_id });
+        if (wo.assignee_staff_id !== undefined) {
+          await assignWorkOrder(wo.id, wo.assignee_staff_id || null, session?.user.id);
+        }
+      }
+      await syncTicketStatus(id);
+      await ticketLog("job_doer", wo.doer === "staff" ? "job given to a member of staff" : "job given to a contractor");
+      return NextResponse.json({ ok: true });
+    }
+
+    // The overseer checked a contractor's "done" and it isn't: back to the contractor.
+    if (wo.action === "not_done" && wo.id) {
+      const job = await jobOnTicket(wo.id);
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      await mergeWorkOrderMeta(wo.id, {
+        contractor_response: { action: "not_done", at: new Date().toISOString(), note: note || null, by: session?.user.id ?? null },
+      });
+      const { emailContractorJob } = await import("@/lib/maintenance/repair-emails");
+      const sent = job.workOrder.contractorId
+        ? await emailContractorJob(wo.id, { kind: "not_done", note: note || undefined }).catch(() => ({ sent: false as const }))
+        : { sent: false as const };
+      await addTicketMessage({
+        branchId: branch.id,
+        ticketId: id,
+        senderType: "staff",
+        body: `Checked: not finished yet.${note ? ` ${note}` : ""}${job.contractorName ? ` Sent back to ${job.contractorName}.` : ""}`,
+        channel: "internal",
+      });
+      await syncTicketStatus(id);
+      await ticketLog("job_not_done", "checked, sent back to the contractor");
+      return NextResponse.json({ ok: true, emailed: sent.sent });
+    }
+
+    // A member of staff did the job themselves.
+    if (wo.action === "staff_done" && wo.id) {
+      const job = await jobOnTicket(wo.id);
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      const cost = typeof wo.final_cost === "number" && Number.isFinite(wo.final_cost) && wo.final_cost >= 0 ? wo.final_cost : 0;
+      if (note) {
+        await addTicketMessage({
+          branchId: branch.id,
+          ticketId: id,
+          senderType: "staff",
+            body: `Job done: ${note}`,
+          channel: "internal",
+        });
+      }
+      const result = await completeWorkOrder(wo.id, cost, wo.client_charge ?? null);
+      await ticketLog("job_done", "job done by staff");
+      return NextResponse.json(result);
+    }
+
+    // Hand a job back so someone else can pick it up.
+    if (wo.action === "hand_back" && wo.id) {
+      const job = await jobOnTicket(wo.id);
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      await assignWorkOrder(wo.id, null, session?.user.id);
+      await addTicketMessage({
+        branchId: branch.id,
+        ticketId: id,
+        senderType: "staff",
+        body: `Can't do this job.${note ? ` ${note}` : ""} It's back in Not assigned.`,
+        channel: "internal",
+      });
+      await ticketLog("job_hand_back", "job handed back");
+      return NextResponse.json({ ok: true });
+    }
+
+    if (wo.action === "cancel" && wo.id) {
+      const job = await jobOnTicket(wo.id);
+      if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+      const result = await updateWorkOrder(wo.id, { status: "cancelled" }, { notifyContractor: false });
+      await ticketLog("job_cancelled", "job cancelled");
+      return NextResponse.json(result);
     }
 
     if (wo.action === "assign" && wo.id) {

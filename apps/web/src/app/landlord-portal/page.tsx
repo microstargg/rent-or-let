@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TICKET_STATUS_PUBLIC_LABEL, ticketStatusTone } from "@/lib/maintenance/job-stage";
 import { requireLandlordSession } from "@/lib/auth/server";
 import {
   listPropertiesForLandlord,
@@ -252,7 +253,7 @@ export default async function LandlordPortalHome() {
                       {propertyAddress} · reported {formatDate(ticket.createdAt)}
                     </p>
                   </div>
-                  <StatusBadge status={ticket.status} />
+                  <StatusBadge status={TICKET_STATUS_PUBLIC_LABEL[ticket.status] ?? ticket.status} tone={ticketStatusTone(ticket.status)} />
                 </li>
               ))}
             </ul>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TICKET_STATUS_PUBLIC_LABEL, ticketStatusTone } from "@/lib/maintenance/job-stage";
 import { listTicketsForRenter } from "@/lib/db/queries";
 import { requireRenterSession } from "@/lib/auth/server";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export default async function PortalTicketsPage() {
                 {propertyAddress} · reported {formatDate(ticket.createdAt)}
               </p>
             </div>
-            <StatusBadge status={ticket.status} />
+            <StatusBadge status={TICKET_STATUS_PUBLIC_LABEL[ticket.status] ?? ticket.status} tone={ticketStatusTone(ticket.status)} />
           </Link>
         ))}
         {!tickets.length && (

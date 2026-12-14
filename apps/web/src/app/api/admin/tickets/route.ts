@@ -19,10 +19,18 @@ const createSchema = z.object({
   category: z.string().optional(),
   priority: z.string().optional(),
   location_area: z.string().optional(),
+  source: z.enum(["phone", "email", "staff"]).optional(),
+  job: z
+    .object({
+      doer: z.enum(["staff", "contractor"]),
+      contractor_id: z.string().uuid().nullable().optional(),
+      assignee_staff_id: z.string().nullable().optional(),
+    })
+    .optional(),
 });
 
 export async function POST(request: Request) {
-  const { error } = await requireAdminApi();
+  const { session, error } = await requireAdminApi();
   if (error) return error;
 
   const branch = await getDefaultBranch();
@@ -38,12 +46,28 @@ export async function POST(request: Request) {
     propertyId: body.property_id,
     tenancyId: body.tenancy_id,
     reportedByType: "staff",
-    source: "staff",
+    source: body.source ?? "staff",
     summary: body.summary,
     description: body.description,
     category: body.category,
     priority: body.priority,
     locationArea: body.location_area,
   });
+  // Give out the job in the same step.
+  if (row && body.job) {
+    const staffJob = body.job.doer === "staff";
+    if (staffJob ? body.job.assignee_staff_id : body.job.contractor_id) {
+      await createWorkOrder(
+        {
+          branchId: branch.id,
+          ticketId: row.id,
+          contractorId: staffJob ? null : body.job.contractor_id,
+          doer: body.job.doer,
+          assigneeStaffId: body.job.assignee_staff_id || (staffJob ? null : (session?.user.id ?? null)),
+        },
+        session?.user.id
+      );
+    }
+  }
   return NextResponse.json(row, { status: 201 });
 }

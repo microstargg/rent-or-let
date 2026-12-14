@@ -76,18 +76,23 @@ export function JobAssigneeSelect({
   workOrderId,
   value,
   staff,
+  label,
+  className = "mt-3",
 }: {
   ticketId: string;
   workOrderId: string;
   value: string | null;
   staff: StaffOption[];
+  label?: string;
+  className?: string;
 }) {
   return (
     <AssigneeSelect
       id={`assignee-${workOrderId}`}
       value={value}
       staff={staff}
-      className="mt-3"
+      label={label}
+      className={className}
       save={(assigneeStaffId) =>
         fetch(`/api/admin/tickets/${ticketId}`, {
           method: "PATCH",

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql, notInArray } from "drizzle-orm";
 import { db } from "../index";
 import { agencyEq, ensureAgency } from "../agency-scope";
 import {
@@ -120,7 +120,7 @@ export async function getLandlordOverview(landlordId: string) {
           and(
             inArray(tickets.propertyId, propertyIds),
             agencyEq(tickets.agencyId),
-            inArray(tickets.status, ["new", "triaged", "scheduled"])
+            notInArray(tickets.status, ["completed", "cancelled"])
           )
         )
     : [];
@@ -294,7 +294,7 @@ export async function getRenterActivitySummary(tenancyIds: string[]) {
         and(
           inArray(tickets.tenancyId, tenancyIds),
           agencyEq(tickets.agencyId),
-          inArray(tickets.status, ["new", "triaged", "scheduled"])
+          notInArray(tickets.status, ["completed", "cancelled"])
         )
       ),
     db

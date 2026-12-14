@@ -1,4 +1,4 @@
-import { eq, and, desc, count, notInArray, or, ilike, isNotNull, sql, type SQL } from "drizzle-orm";
+import { eq, and, desc, count, inArray, notInArray, or, ilike, isNotNull, sql, type SQL } from "drizzle-orm";
 import { db } from "../index";
 import { renterOnTenancy } from "../renter-tenancy";
 import { agencyEq, currentAgencyId, ensureAgency } from "../agency-scope";
@@ -16,6 +16,7 @@ import {
 import { parseBranchSettings } from "@/lib/branch-settings";
 import { postCompletedWorkOrderCost } from "@/lib/operations/maintenance/work-order-invoice";
 import { notifyJobAssigned, notifyStaff } from "./notifications";
+import { ticketStatusFromJobs } from "@/lib/maintenance/job-stage";
 
 export const TICKET_LIST_PAGE_SIZE = 50;
 
@@ -65,6 +66,8 @@ export async function searchTickets(opts: {
   if (opts.branchId) conditions.push(eq(tickets.branchId, opts.branchId));
   if (opts.status === "open") {
     conditions.push(notInArray(tickets.status, ["completed", "cancelled"]));
+  } else if (opts.status === "closed") {
+    conditions.push(inArray(tickets.status, ["completed", "cancelled"]));
   } else if (opts.status && opts.status !== "all") {
     conditions.push(eq(tickets.status, opts.status));
   }
@@ -210,7 +213,7 @@ export async function createTicket(data: {
       category: data.category,
       priority: data.priority,
       isEmergency: data.isEmergency ?? false,
-      status: "new",
+      status: "open",
     })
     .returning();
   if (row?.isEmergency) {
@@ -240,6 +243,37 @@ export async function updateTicketStatus(id: string, status: string) {
     .update(tickets)
     .set({ status, updatedAt: new Date() })
     .where(and(eq(tickets.id, id), agencyEq(tickets.agencyId)));
+}
+
+/**
+ * Keep the ticket's status in step with its jobs. Call after any job change.
+ * When the ticket closes because its last job was done, the tenant is told.
+ */
+export async function syncTicketStatus(ticketId: string, opts: { justCompleted?: boolean } = {}) {
+  await ensureAgency();
+  const [ticket] = await db
+    .select({ status: tickets.status })
+    .from(tickets)
+    .where(and(eq(tickets.id, ticketId), agencyEq(tickets.agencyId)))
+    .limit(1);
+  if (!ticket) return null;
+  const jobs = await db
+    .select({
+      status: workOrders.status,
+      contractorId: workOrders.contractorId,
+      scheduledFor: workOrders.scheduledFor,
+      meta: workOrders.meta,
+    })
+    .from(workOrders)
+    .where(and(eq(workOrders.ticketId, ticketId), agencyEq(workOrders.agencyId)));
+  const next = ticketStatusFromJobs(ticket.status, jobs, opts.justCompleted);
+  if (next === ticket.status) return next;
+  await updateTicketStatus(ticketId, next);
+  if (next === "completed") {
+    const { emailTenantFixed } = await import("@/lib/maintenance/repair-emails");
+    await emailTenantFixed(ticketId).catch((err) => console.error("[tickets] tenant fixed email failed", err));
+  }
+  return next;
 }
 
 export async function updateTicketTriage(
@@ -306,6 +340,8 @@ export async function listWorkOrders(opts?: { branchId?: string; ticketId?: stri
       workOrder: workOrders,
       contractorName: contractors.name,
       ticketSummary: tickets.summary,
+      ticketPriority: tickets.priority,
+      ticketEmergency: tickets.isEmergency,
       propertyAddress: properties.displayAddress,
       invoice: invoices,
     })
@@ -318,6 +354,28 @@ export async function listWorkOrders(opts?: { branchId?: string; ticketId?: stri
     .orderBy(desc(workOrders.createdAt));
 }
 
+/** One job with its contractor and where it is, for the job screen. */
+export async function getWorkOrderById(id: string) {
+  await ensureAgency();
+  const [row] = await db
+    .select({
+      workOrder: workOrders,
+      contractorName: contractors.name,
+      contractorPhone: contractors.phone,
+      contractorEmail: contractors.email,
+      propertyPostcode: properties.postcode,
+      invoice: invoices,
+    })
+    .from(workOrders)
+    .innerJoin(tickets, eq(workOrders.ticketId, tickets.id))
+    .innerJoin(properties, eq(tickets.propertyId, properties.id))
+    .leftJoin(contractors, eq(workOrders.contractorId, contractors.id))
+    .leftJoin(invoices, eq(invoices.workOrderId, workOrders.id))
+    .where(and(eq(workOrders.id, id), agencyEq(workOrders.agencyId)))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function createWorkOrder(data: {
   branchId: string;
   ticketId: string;
@@ -327,6 +385,8 @@ export async function createWorkOrder(data: {
   status?: string;
   costEstimate?: number | null;
   clientCharge?: number | null;
+  /** "staff": a member of staff does the job themselves (the assignee). */
+  doer?: "staff" | "contractor";
 }, actorStaffId?: string | null) {
   await ensureAgency();
   const [row] = await db
@@ -341,8 +401,10 @@ export async function createWorkOrder(data: {
       status: data.status ?? (data.contractorId ? "assigned" : "draft"),
       costEstimate: data.costEstimate != null ? String(data.costEstimate) : null,
       clientCharge: data.clientCharge != null ? String(data.clientCharge) : null,
+      meta: data.doer === "staff" && !data.contractorId ? { doer: "staff" } : {},
     })
     .returning();
+  if (row) await syncTicketStatus(row.ticketId);
   if (row?.assigneeStaffId) {
     await notifyJobAssigned(row.id, row.assigneeStaffId, actorStaffId);
   }
@@ -480,6 +542,11 @@ export async function updateWorkOrder(
   // Invoice and landlord charge only when the job is actually completed
   if (updated?.status === "completed" && existing.status !== "completed") {
     await postCompletedWorkOrderCost(updated);
+  }
+  if (updated) {
+    await syncTicketStatus(updated.ticketId, {
+      justCompleted: updated.status === "completed" && existing.status !== "completed",
+    });
   }
 
   return { workOrder: updated, blockedForApproval: nextStatus === "awaiting_approval" };

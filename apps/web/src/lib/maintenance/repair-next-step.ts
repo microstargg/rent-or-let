@@ -1,4 +1,6 @@
-/** What a repair needs next, in one line, for the banner at the top of the repair page. */
+/** What a ticket needs next, in one line, for the banner on the ticket page and the tickets list. */
+
+import { jobDoer } from "./job-stage";
 
 export interface NextStepJob {
   status: string;
@@ -6,6 +8,8 @@ export interface NextStepJob {
   contractorName: string | null;
   scheduledFor: Date | string | null;
   meta: unknown;
+  /** Who's doing a staff job, or overseeing a contractor's. */
+  assigneeName?: string | null;
 }
 
 export interface NextStep {
@@ -31,21 +35,21 @@ function visitText(at: Date | string): string {
 }
 
 export function repairNextStep(ticketStatus: string, jobs: NextStepJob[]): NextStep {
-  if (ticketStatus === "cancelled") return { tone: "done", title: "This repair was cancelled" };
+  if (ticketStatus === "cancelled") return { tone: "done", title: "This ticket was cancelled" };
   const open = jobs.filter((j) => j.status !== "completed" && j.status !== "cancelled");
 
   if (!jobs.length) {
-    if (ticketStatus === "completed") return { tone: "done", title: "Repair finished" };
+    if (ticketStatus === "completed") return { tone: "done", title: "Closed" };
     return {
       tone: "action",
-      title: "Send this to a contractor",
-      detail: "Pick a contractor in the Job section. They get an email and can reply to accept, decline or say it's done.",
+      title: "Give out the job",
+      detail: "Choose a member of staff to do it, or a contractor. A contractor is emailed and can reply to accept, decline or say it's done.",
     };
   }
   if (!open.length) {
     return ticketStatus === "completed"
-      ? { tone: "done", title: "Repair finished" }
-      : { tone: "action", title: "All jobs are complete", detail: "Mark the repair completed when you're happy." };
+      ? { tone: "done", title: "Closed" }
+      : { tone: "action", title: "All jobs are finished", detail: "Close the ticket when you're happy, or add another job." };
   }
 
   const job = open[0];
@@ -53,6 +57,12 @@ export function repairNextStep(ticketStatus: string, jobs: NextStepJob[]): NextS
   const reply = obj(meta.contractor_response);
   const name = job.contractorName ?? "The contractor";
 
+  if (jobDoer(job.meta) === "staff" && !job.contractorId) {
+    const when = job.scheduledFor ? ` on ${visitText(job.scheduledFor)}` : "";
+    return job.assigneeName
+      ? { tone: "waiting", title: `${job.assigneeName === "You" ? "You're" : `${job.assigneeName} is`} doing it${when}`, detail: "They mark it done from the job screen." }
+      : { tone: "action", title: "Nobody is doing this job", detail: "Pick a member of staff, or give it to a contractor." };
+  }
   if (!job.contractorId) {
     const declined = reply.action === "declined";
     return {
@@ -66,8 +76,10 @@ export function repairNextStep(ticketStatus: string, jobs: NextStepJob[]): NextS
   if (reply.action === "done") {
     return {
       tone: "action",
-      title: `${name} says the job is done`,
-      detail: "Check the photos and invoice, then complete the job.",
+      title: `To check: ${name} says the job is done`,
+      detail: job.assigneeName
+        ? `${job.assigneeName === "You" ? "You need" : `${job.assigneeName} needs`} to check the photos and invoice, then mark it checked.`
+        : "Check the photos and invoice, then mark it checked.",
     };
   }
   if (job.status === "awaiting_approval") {

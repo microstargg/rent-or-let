@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/server";
+import { requireStaffPage, requireStaffSession } from "@/lib/auth/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -9,7 +9,8 @@ import {
   getDefaultBranch,
   listDocumentsForEntity,
 } from "@/lib/db/queries";
-import { TicketStatusSelect } from "@/components/admin/ticket-status-select";
+import { TicketStatusControl } from "@/components/admin/ticket-status-select";
+import { TICKET_SOURCE_LABEL } from "@/lib/maintenance/job-stage";
 import { TicketMessageForm } from "@/components/admin/ticket-message-form";
 import { TicketPhotoUpload } from "@/components/admin/ticket-photo-upload";
 import { WorkOrderPanel } from "@/components/admin/work-order-panel";
@@ -34,12 +35,6 @@ const SENDER: Record<string, { label: string; side: "left" | "right" }> = {
   staff: { label: "You", side: "right" },
 };
 
-const SOURCE: Record<string, string> = {
-  email: "by email",
-  portal: "in the tenant portal",
-  staff: "by the office",
-  phone: "by phone",
-};
 
 export default async function AdminTicketDetailPage({
   params,
@@ -48,7 +43,8 @@ export default async function AdminTicketDetailPage({
 }) {
   await requireStaffPage();
   const { id } = await params;
-  const branch = await getDefaultBranch();
+  const [branch, session] = await Promise.all([getDefaultBranch(), requireStaffSession()]);
+  const me = session?.user.id ?? null;
   const ticketRow = await getTicketById(id);
   if (!ticketRow) notFound();
 
@@ -85,6 +81,11 @@ export default async function AdminTicketDetailPage({
       contractorName: w.contractorName,
       scheduledFor: w.workOrder.scheduledFor,
       meta: w.workOrder.meta,
+      assigneeName: w.workOrder.assigneeStaffId
+        ? w.workOrder.assigneeStaffId === me
+          ? "You"
+          : (staff.find((st) => st.id === w.workOrder.assigneeStaffId)?.name ?? null)
+        : null,
     }))
   );
 
@@ -110,13 +111,12 @@ export default async function AdminTicketDetailPage({
               {propertyAddress}
             </Link>
             {ticket.locationArea && <> · {ticket.locationArea}</>}
-            {" · "}Reported {formatDateTime(ticket.createdAt)}
-            {SOURCE[ticket.source] ? ` ${SOURCE[ticket.source]}` : ""}
+            {" · "}
+            {TICKET_SOURCE_LABEL[ticket.source] ?? "Reported"}, {formatDateTime(ticket.createdAt)}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Repair status</span>
-          <TicketStatusSelect id={ticket.id} status={ticket.status} />
+        <div className="shrink-0">
+          <TicketStatusControl id={ticket.id} status={ticket.status} openJobs={openJobs.length} />
         </div>
       </header>
 
@@ -150,6 +150,8 @@ export default async function AdminTicketDetailPage({
               warning: assignmentWarning(c, ticket),
             }))}
             staff={staff}
+            me={me}
+            closed={closed}
           />
 
           <section className="rounded-xl border bg-card p-4 text-sm">
@@ -188,7 +190,7 @@ export default async function AdminTicketDetailPage({
                 )}
               </dl>
             ) : (
-              <p className="mt-2 text-muted-foreground">No tenant on this repair.</p>
+              <p className="mt-2 text-muted-foreground">No tenant on this ticket.</p>
             )}
           </section>
         </aside>
