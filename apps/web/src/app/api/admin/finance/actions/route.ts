@@ -25,6 +25,9 @@ const bodySchema = z.object({
   paymentId: z.string().uuid().optional(),
   bankTransactionId: z.string().uuid().optional(),
   choice: z.enum(["keep_tick", "use_bank"]).optional(),
+  /** Saved matching rule text ("payments that say ..."). */
+  ruleText: z.string().max(200).optional(),
+  ruleId: z.string().uuid().optional(),
 });
 
 export async function POST(request: Request) {
@@ -82,6 +85,18 @@ export async function POST(request: Request) {
     const { linkBankLineToTick } = await import("@/lib/db/queries/bank-check");
     const result = await linkBankLineToTick(branch.id, body.bankTransactionId, body.paymentId);
     return "error" in result ? NextResponse.json(result, { status: 400 }) : NextResponse.json(result);
+  }
+
+  // Saved matching rules: bank lines containing the text always go to this tenancy.
+  if (body.action === "save_match_rule" && body.ruleText && body.tenancyId) {
+    const { addBankMatchRule } = await import("@/lib/db/queries/bank-rules");
+    const result = await addBankMatchRule(branch.id, { text: body.ruleText, tenancyId: body.tenancyId });
+    return "error" in result ? NextResponse.json(result, { status: 400 }) : NextResponse.json(result);
+  }
+  if (body.action === "delete_match_rule" && body.ruleId) {
+    const { deleteBankMatchRule } = await import("@/lib/db/queries/bank-rules");
+    const ok = await deleteBankMatchRule(branch.id, body.ruleId);
+    return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Rule not found" }, { status: 404 });
   }
 
   if (body.action === "raise_rent") {

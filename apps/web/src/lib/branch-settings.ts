@@ -59,6 +59,33 @@ export interface BranchSettings {
   inspection_phrases?: string[];
   /** Month-end client account checks, keyed by "YYYY-MM". */
   client_account_checks?: Record<string, ClientAccountCheck>;
+  /** Secret part of the address staff email bank statements to (bank+<agency>.<token>@...). */
+  bank_inbox_token?: string;
+  /** "Payments that say X are always from this tenancy", made on Exceptions. */
+  bank_match_rules?: BankMatchRule[];
+  /** The most recent statement file read, for the Month end summary. */
+  last_statement_import?: LastStatementImport;
+}
+
+export interface BankMatchRule {
+  id: string;
+  /** Text the bank line must contain (case and spacing ignored). */
+  text: string;
+  tenancy_id: string;
+  /** Tenant and property at the time, so the list still reads well later. */
+  label: string;
+  created_at: string;
+}
+
+export interface LastStatementImport {
+  format: string;
+  /** Latest date on the statement (YYYY-MM-DD). */
+  to: string | null;
+  /** Closing balance printed in the file, when it had one. */
+  closing_balance: number | null;
+  imported_at: string;
+  /** "upload" or "email" */
+  via: "upload" | "email";
 }
 
 export interface MessageTemplate {
@@ -104,6 +131,12 @@ export function isStripeOnboardingComplete(settings: BranchSettings): boolean {
 export function getMaintenanceInboxToken(settings: BranchSettings): string | null {
   const token = settings.maintenance_inbox_token;
   return typeof token === "string" && token.length > 0 ? token : null;
+}
+
+export function getBankMatchRules(settings: BranchSettings): BankMatchRule[] {
+  return Array.isArray(settings.bank_match_rules)
+    ? settings.bank_match_rules.filter((r) => r && typeof r.text === "string" && typeof r.tenancy_id === "string")
+    : [];
 }
 
 export function getManagementFeePercent(settings: BranchSettings): number {

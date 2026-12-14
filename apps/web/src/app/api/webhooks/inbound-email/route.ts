@@ -21,11 +21,13 @@ import {
 } from "@/lib/email/inbound/resend";
 import { stripQuotedReply } from "@/lib/email/inbound/reply-parse";
 import { handleRepairReply } from "@/lib/maintenance/inbound-replies";
+import { handleBankStatementEmail, parseBankInboxAddress } from "@/lib/bank-feed/email-in";
 
 /**
  * Resend "email.received" webhook. Three kinds of address:
  *   reply+<agency>.<token>@  replies to repair emails (tenant, contractor, landlord)
  *   maintenance+<token>@     a tenant reporting a new repair
+ *   bank+<agency>.<token>@   a bank statement file from Finance staff
  *   anything else            the shared inbox: filed against the tenant, landlord or
  *                            contractor who sent it, or kept as an enquiry/complaint
  */
@@ -102,12 +104,31 @@ export async function POST(request: Request) {
 
   const recipients = [...list(data.to), ...list(data.cc)];
   const reply = recipients.map(parseReplyAddress).find((r) => r !== null) ?? null;
+  const bankInbox = recipients.map(parseBankInboxAddress).find((r) => r !== null) ?? null;
 
   let agency: Agency;
   try {
-    agency = reply ? getAgencyBySlug(reply.agency) : bindAgencyFromRequest(request);
+    agency = bankInbox
+      ? getAgencyBySlug(bankInbox.agency)
+      : reply
+        ? getAgencyBySlug(reply.agency)
+        : bindAgencyFromRequest(request);
   } catch {
     return NextResponse.json({ success: true, routed: "unknown-agency" });
+  }
+
+  // Statements go straight to the import, never to the shared inbox.
+  if (bankInbox) {
+    try {
+      const result = await runWithAgencyAsync(agency, async () =>
+        handleBankStatementEmail(await loadEmail(data), bankInbox.token)
+      );
+      return NextResponse.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Bank statement email error:", error);
+      // Re-importing is safe (lines already imported are skipped), so let Resend retry.
+      return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+    }
   }
 
   try {

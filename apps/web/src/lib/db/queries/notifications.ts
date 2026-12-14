@@ -33,7 +33,8 @@ export type NotificationType =
   | "email_received"
   | "landlord_decision"
   | "viewing_booked"
-  | "inspection_comment";
+  | "inspection_comment"
+  | "bank_statement";
 
 export interface NotificationInput {
   type: NotificationType;

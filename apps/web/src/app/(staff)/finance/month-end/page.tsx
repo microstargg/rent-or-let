@@ -1,6 +1,6 @@
 import { requireStaffArea } from "@/lib/auth/server";
 import Link from "next/link";
-import { getDefaultBranch } from "@/lib/db/queries";
+import { getBranchWithSettings, getDefaultBranch } from "@/lib/db/queries";
 import { getMonthEndOverview, monthPeriod, shiftMonth } from "@/lib/db/queries/month-end";
 import { getClientAccountCheck } from "@/lib/db/queries/client-account";
 import { ClientAccountCheckForm } from "@/components/admin/client-account-check-form";
@@ -12,6 +12,8 @@ import { ensureAgency } from "@/lib/db/agency-scope";
 import { getEnableBankingSetupStatus } from "@/lib/bank-feed/enable-banking-credentials";
 import { listEnableBankingConnections } from "@/lib/bank-feed/enable-banking-sync";
 import { isOpenBankingEnabled } from "@/lib/bank-feed/enable-banking";
+import { BankStatementInbox } from "@/components/admin/bank-statement-inbox";
+import { bankInboxAddress } from "@/lib/bank-feed/email-in";
 import { LandlordPayoutButton } from "@/components/admin/landlord-payout-button";
 import {
   OutgoingLineActions,
@@ -166,13 +168,18 @@ export default async function MonthEndPage({
   const agencySlug = await ensureAgency();
   // Load every section at once; the bank connection list is cheap, so fetch it
   // alongside and drop it if open banking is off.
-  const [data, account, setupStatus, connections] = await Promise.all([
+  const [data, account, setupStatus, connections, fullBranch] = await Promise.all([
     getMonthEndOverview(branch.id, period),
     getClientAccountCheck(branch.id, period),
     getEnableBankingSetupStatus(agencySlug, branch.id),
     listEnableBankingConnections(branch.id),
+    getBranchWithSettings(branch.id),
   ]);
   const openBankingEnabled = setupStatus.source != null;
+  const branchSettings = fullBranch?.settings ?? {};
+  const lastStatement = branchSettings.last_statement_import ?? null;
+  const statementInbox = bankInboxAddress(agencySlug, branchSettings.bank_inbox_token);
+  const inboxAvailable = Boolean(process.env.RESEND_INBOUND_DOMAIN?.trim());
   const bankConnections = openBankingEnabled
     ? connections
         .filter((c) => c.status !== "revoked")
@@ -199,6 +206,11 @@ export default async function MonthEndPage({
     !balanced &&
     account.previous != null &&
     Math.abs(difference - account.previous.difference) < 0.01;
+
+  // OFX / MT940 / camt files give a closing balance rather than one per line.
+  const suggestedBalance =
+    account.suggestedBalance ??
+    (lastStatement?.to === period.to && lastStatement.closing_balance != null ? lastStatement.closing_balance : null);
 
   const today = new Date().toISOString().slice(0, 10);
   const coverTo = period.to < today ? period.to : today;
@@ -275,6 +287,16 @@ export default async function MonthEndPage({
           {lastBookedIso
             ? `Bank lines imported up to ${formatDate(lastBookedIso)}${imported ? "." : ` — import up to ${formatDate(coverTo)} to cover this month.`}`
             : "No bank statement imported yet."}
+          {lastStatement && (
+            <span className="text-muted-foreground">
+              {" "}Last file: {lastStatement.format}
+              {lastStatement.via === "email" ? " (emailed in)" : ""}
+              {lastStatement.closing_balance != null && lastStatement.to
+                ? `, closing balance ${formatCurrency(lastStatement.closing_balance)} on ${formatDate(lastStatement.to)}`
+                : ""}
+              .
+            </span>
+          )}
         </p>
         {openBankingEnabled ? (
           <div className="mb-3">
@@ -304,6 +326,11 @@ export default async function MonthEndPage({
           <StatementCsvImport pdfAllowed={isAiConfigured()}
             title={openBankingEnabled ? "Or upload a bank statement" : "Upload bank statement"}
           />
+        )}
+        {inboxAvailable && (
+          <div className="mt-3">
+            <BankStatementInbox initialAddress={statementInbox} available={inboxAvailable} />
+          </div>
         )}
         {unpaidRent.length > 0 && (
           <div className="mt-4">
@@ -533,11 +560,11 @@ export default async function MonthEndPage({
         <ClientAccountCheckForm
           month={period.month}
           periodEndLabel={formatDate(period.to)}
-          initialBalance={account.saved?.bank_balance ?? account.suggestedBalance}
+          initialBalance={account.saved?.bank_balance ?? suggestedBalance}
         />
-        {account.saved == null && account.suggestedBalance != null && (
+        {account.saved == null && suggestedBalance != null && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Filled in from the Balance column of your last statement upload. Check it matches the statement.
+            Filled in from your last statement upload. Check it matches the statement.
           </p>
         )}
 
