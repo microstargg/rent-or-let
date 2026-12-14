@@ -41,6 +41,12 @@ export const PLATFORM_UPDATES: PlatformUpdate[] = [
         heading: "New",
         items: [
           {
+            title: "Pick your bank",
+            body: "Month end now has a client account card. Choose which bank it's with and Let Flow shows that bank's own steps for downloading transactions, the last statement balance, and how many lines are left to sort out. If you upload a file that looks like it came from a different bank, you'll be told.",
+            where: "Finance > Month end, step 1",
+            href: "/finance/month-end",
+          },
+          {
             title: "Reads your bank's own files",
             body: "Statement uploads now understand the downloads from NatWest and RBS Bankline, Lloyds, Barclays, HSBC, Santander, Nationwide, Metro, Starling, Tide, Monzo and Revolut, plus OFX, SWIFT MT940 and camt.053 files. No more fixing column names first. After an upload you'll see what the file was read as and its closing balance. There's a short guide to finding the download in each bank.",
             where: "Finance > Month end, step 1",

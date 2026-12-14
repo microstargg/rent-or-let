@@ -35,6 +35,8 @@ export interface BranchSettings {
   client_account_name?: string;
   client_account_sort_code?: string;
   client_account_number?: string;
+  /** Which bank the client account is with (id from lib/bank-feed/banks.ts). */
+  client_account_bank?: string;
   /** Redress scheme membership (TPO or PRS), shown on agreements and checked before advertising. */
   redress_scheme?: "tpo" | "prs" | string;
   redress_member_number?: string;

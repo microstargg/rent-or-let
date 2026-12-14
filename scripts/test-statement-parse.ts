@@ -8,6 +8,7 @@ import {
   type ParsedStatement,
 } from "../apps/web/src/lib/bank-feed/statement-parse";
 import { matchByRules, type MatchCandidate } from "../apps/web/src/lib/bank-feed/match";
+import { findBank, looksLikeOtherBank } from "../apps/web/src/lib/bank-feed/banks";
 
 let failures = 0;
 function assert(cond: unknown, msg: string) {
@@ -191,6 +192,13 @@ assert(r3 === null, "equal rules for two tenancies need a person");
 const r4 = matchByRules(txn, [{ text: "DWP", tenancyId: "ten-gone" }], cands);
 assert(r4?.confidence === "medium" && r4.invoiceId === null, "rule for tenancy with nothing open only suggests");
 assert(matchByRules({ ...txn, amount: -400 }, [{ text: "DWP", tenancyId: "ten-b" }], cands) === null, "rules only for money in");
+
+// Chosen bank vs the file uploaded
+assert(!looksLikeOtherBank(findBank("natwest-bankline"), "NatWest / RBS Bankline CSV"), "Bankline file for Bankline: fine");
+assert(looksLikeOtherBank(findBank("natwest-bankline"), "Barclays CSV"), "Barclays file for Bankline: warn");
+assert(!looksLikeOtherBank(findBank("barclays"), "OFX"), "generic OFX never warns");
+assert(!looksLikeOtherBank(findBank("metro"), "Lloyds CSV"), "bank we can't recognise never warns");
+assert(!looksLikeOtherBank(findBank("hsbc"), "HSBC-style CSV (no header row)"), "HSBC headerless for HSBC: fine");
 
 if (failures) {
   console.error(`\n${failures} failed`);

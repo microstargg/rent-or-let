@@ -13,6 +13,7 @@ import { getEnableBankingSetupStatus } from "@/lib/bank-feed/enable-banking-cred
 import { listEnableBankingConnections } from "@/lib/bank-feed/enable-banking-sync";
 import { isOpenBankingEnabled } from "@/lib/bank-feed/enable-banking";
 import { BankStatementInbox } from "@/components/admin/bank-statement-inbox";
+import { BankAccountCard } from "@/components/admin/bank-account-card";
 import { bankInboxAddress } from "@/lib/bank-feed/email-in";
 import { LandlordPayoutButton } from "@/components/admin/landlord-payout-button";
 import {
@@ -289,12 +290,8 @@ export default async function MonthEndPage({
             : "No bank statement imported yet."}
           {lastStatement && (
             <span className="text-muted-foreground">
-              {" "}Last file: {lastStatement.format}
-              {lastStatement.via === "email" ? " (emailed in)" : ""}
-              {lastStatement.closing_balance != null && lastStatement.to
-                ? `, closing balance ${formatCurrency(lastStatement.closing_balance)} on ${formatDate(lastStatement.to)}`
-                : ""}
-              .
+              {" "}Last file read as {lastStatement.format}
+              {lastStatement.via === "email" ? " (emailed in)" : ""}.
             </span>
           )}
         </p>
@@ -323,8 +320,24 @@ export default async function MonthEndPage({
             </div>
           </details>
         ) : (
-          <StatementCsvImport pdfAllowed={isAiConfigured()}
-            title={openBankingEnabled ? "Or upload a bank statement" : "Upload bank statement"}
+          <BankAccountCard
+            bankId={branchSettings.client_account_bank ?? null}
+            accountName={branchSettings.client_account_name ?? null}
+            sortCode={branchSettings.client_account_sort_code ?? null}
+            accountNumber={branchSettings.client_account_number ?? null}
+            statement={
+              lastStatement
+                ? {
+                    closingBalance: lastStatement.closing_balance,
+                    to: lastStatement.to,
+                    format: lastStatement.format,
+                    via: lastStatement.via,
+                  }
+                : null
+            }
+            toSortOut={data.openExceptions}
+            pdfAllowed={isAiConfigured()}
+            uploadTitle={openBankingEnabled ? "Or upload a bank statement" : "Upload the file"}
           />
         )}
         {inboxAvailable && (
@@ -429,6 +442,7 @@ export default async function MonthEndPage({
         description="After paying, upload the statement again. Each payment out is matched to a landlord payout or contractor job; anything missing, a different amount or unexpected is listed here."
       >
         <StatementCsvImport pdfAllowed={isAiConfigured()}
+          bankId={branchSettings.client_account_bank ?? null}
           title="Upload statement again"
           description="Export the same account again after you've paid. Lines from the first upload are skipped automatically."
         />

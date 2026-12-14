@@ -4,14 +4,21 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
+import { BANKS, findBank, looksLikeOtherBank } from "@/lib/bank-feed/banks";
 
 export function StatementCsvImport({
   title,
   description,
   pdfAllowed = false,
+  bankId,
+  hideHelp = false,
 }: {
   title?: string;
   description?: string;
+  /** The agency's chosen bank: its own download steps and a wrong-bank check. */
+  bankId?: string | null;
+  /** The bank card above already shows the steps. */
+  hideHelp?: boolean;
   /** PDFs are read with AI, so only when AI is on (it's off during the trial). */
   pdfAllowed?: boolean;
 }) {
@@ -62,6 +69,12 @@ export function StatementCsvImport({
           notInBank: Number(data.ticksNotInBank ?? 0),
           unmatched: Number(data.exceptions ?? 0),
         });
+        const bank = findBank(bankId);
+        if (bank && looksLikeOtherBank(bank, data.format)) {
+          setWarning(
+            `This looks like a ${data.format} file, but your client account is set to ${bank.name}. If that's the wrong account, nothing is lost: just check the lines below. If you've moved banks, change it on the bank card.`
+          );
+        }
         const read = Number(data.creditTotal ?? 0);
         const printed = data.statementMoneyIn;
         if (typeof printed === "number" && Math.abs(printed - read) > 0.01) {
@@ -87,7 +100,7 @@ export function StatementCsvImport({
             ? "Upload the file from your online banking: CSV, OFX, MT940, camt.053 or a PDF statement (PDFs are read automatically and can take up to a minute). Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so you can export the last 7 days every morning."
             : "Upload the file from your online banking: CSV, OFX, MT940 or camt.053. Money in is matched to tenants by payment reference; money out is checked against landlord payouts and contractor jobs. Lines already imported are skipped, so you can export the last 7 days every morning. Reading PDF statements uses AI, which is switched off during the trial.")}
       </p>
-      <BankExportHelp />
+      {!hideHelp && <BankExportHelp />}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="file"
@@ -139,27 +152,14 @@ export function StatementCsvImport({
   );
 }
 
-/** Where each bank hides its download, so staff don't have to hunt for it. */
-const BANK_EXPORTS: { bank: string; how: string }[] = [
-  { bank: "NatWest / RBS (Bankline)", how: "Information > Transaction search, pick the account and dates, then Export > CSV (or SWIFT MT940)." },
-  { bank: "NatWest / RBS (online business banking)", how: "Statements > Download transactions, choose CSV." },
-  { bank: "Lloyds (Commercial Banking Online)", how: "Accounts > Transaction download, choose CSV or MT940." },
-  { bank: "Lloyds / Bank of Scotland (business internet banking)", how: "Open the account, View statement > Export, choose CSV (Excel)." },
-  { bank: "Barclays (Business online / iPortal)", how: "Open the account, Export transactions, choose CSV (or OFX for Money)." },
-  { bank: "HSBC (Business internet banking / HSBCnet)", how: "Open the account, Download transactions, choose CSV. HSBC files have no header row, which is fine." },
-  { bank: "Santander Business", how: "Open the account, Download transactions, choose Text file (TXT) or Microsoft Money (OFX)." },
-  { bank: "Metro Bank / Allica / Unity Trust", how: "Open the account's transactions and use Export or Download as CSV." },
-  { bank: "Nationwide", how: "View statement > Download transactions > CSV." },
-];
-
 function BankExportHelp() {
   return (
     <details className="mt-1 text-xs text-muted-foreground">
       <summary className="cursor-pointer text-primary">How to download transactions from your bank</summary>
       <ul className="mt-2 space-y-1">
-        {BANK_EXPORTS.map((b) => (
-          <li key={b.bank}>
-            <span className="font-medium text-foreground">{b.bank}:</span> {b.how}
+        {BANKS.filter((b) => b.id !== "other").map((b) => (
+          <li key={b.id}>
+            <span className="font-medium text-foreground">{b.name}:</span> {b.steps.slice(1, -1).join(" ")} Choose {b.fileType}.
           </li>
         ))}
         <li>
